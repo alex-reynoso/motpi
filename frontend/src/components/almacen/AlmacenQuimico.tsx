@@ -1,0 +1,405 @@
+﻿import { useEffect, useState, type FormEvent } from 'react'
+import './AlmacenQuimico.css'
+
+const API = 'http://localhost:3000/api/v1'
+
+interface Reactivo {
+  id: string
+  nombre: string
+  numeroCas: string | null
+  formulaQuimica: string | null
+  descripcion: string | null
+  unidadMedida: string
+  activo: boolean
+}
+
+interface Lote {
+  id: string
+  codigo: string
+  cantidadInicial: number
+  existenciaActual: number
+  fechaEntrada: string
+  fechaCaducidad: string | null
+  reactivo: Reactivo
+}
+
+interface Pesaje {
+  id: string
+  pesoAnterior: number
+  pesoNuevo: number
+  cantidadConsumida: number
+  fechaPesaje: string
+  lote: Lote
+}
+
+interface Movimiento {
+  id: string
+  tipo: string
+  cantidad: number
+  existenciaAnterior: number
+  existenciaNueva: number
+  observaciones: string | null
+  fechaMovimiento: string
+  lote: Lote
+}
+
+type Seccion = 'reactivos' | 'lotes' | 'pesajes' | 'movimientos'
+
+interface Props {
+  token: string
+}
+
+export default function AlmacenQuimico({ token }: Props) {
+  const [seccion, setSeccion] = useState<Seccion>('reactivos')
+  const [reactivos, setReactivos] = useState<Reactivo[]>([])
+  const [lotes, setLotes] = useState<Lote[]>([])
+  const [pesajes, setPesajes] = useState<Pesaje[]>([])
+  const [movimientos, setMovimientos] = useState<Movimiento[]>([])
+  const [cargando, setCargando] = useState(false)
+  const [mensaje, setMensaje] = useState('')
+  const [error, setError] = useState('')
+
+  const [nombre, setNombre] = useState('')
+  const [cas, setCas] = useState('')
+  const [formula, setFormula] = useState('')
+  const [descripcion, setDescripcion] = useState('')
+  const [unidad, setUnidad] = useState('GRAMOS')
+
+  const [idReactivo, setIdReactivo] = useState('')
+  const [codigo, setCodigo] = useState('')
+  const [cantidadInicial, setCantidadInicial] = useState('')
+  const [fechaEntrada, setFechaEntrada] = useState(
+    new Date().toLocaleDateString('en-CA'),
+  )
+  const [fechaCaducidad, setFechaCaducidad] = useState('')
+
+  const [idLote, setIdLote] = useState('')
+  const [pesoNuevo, setPesoNuevo] = useState('')
+
+  const encabezados: Record<Seccion, string> = {
+    reactivos: 'Reactivos químicos',
+    lotes: 'Lotes y existencias',
+    pesajes: 'Registro de consumo',
+    movimientos: 'Historial de movimientos',
+  }
+
+  async function consultar<T>(ruta: string): Promise<T> {
+    const respuesta = await fetch(`${API}/${ruta}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+
+    if (!respuesta.ok) {
+      throw new Error(`Error ${respuesta.status}: ${await respuesta.text()}`)
+    }
+
+    return respuesta.json()
+  }
+
+  async function enviar(ruta: string, datos: unknown) {
+    const respuesta = await fetch(`${API}/${ruta}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(datos),
+    })
+
+    if (!respuesta.ok) {
+      throw new Error(`Error ${respuesta.status}: ${await respuesta.text()}`)
+    }
+
+    return respuesta.json()
+  }
+
+  async function cargarDatos() {
+    setCargando(true)
+    setError('')
+
+    try {
+      const [r, l, p, m] = await Promise.all([
+        consultar<Reactivo[]>('reactivos'),
+        consultar<Lote[]>('lotes'),
+        consultar<Pesaje[]>('pesajes'),
+        consultar<Movimiento[]>('movimientos'),
+      ])
+
+      setReactivos(r)
+      setLotes(l)
+      setPesajes(p)
+      setMovimientos(m)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudieron cargar los datos')
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  useEffect(() => {
+    void cargarDatos()
+  }, [token])
+
+  async function registrarReactivo(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setMensaje('')
+    setError('')
+
+    try {
+      await enviar('reactivos', {
+        nombre,
+        numeroCas: cas || null,
+        formulaQuimica: formula || null,
+        descripcion: descripcion || null,
+        unidadMedida: unidad,
+      })
+
+      setNombre('')
+      setCas('')
+      setFormula('')
+      setDescripcion('')
+      setMensaje('Reactivo registrado correctamente.')
+      await cargarDatos()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo registrar el reactivo')
+    }
+  }
+
+  async function registrarLote(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setMensaje('')
+    setError('')
+
+    try {
+      await enviar('lotes', {
+        idReactivo,
+        codigo,
+        cantidadInicial: Number(cantidadInicial),
+        fechaEntrada,
+        fechaCaducidad: fechaCaducidad || null,
+      })
+
+      setCodigo('')
+      setCantidadInicial('')
+      setFechaCaducidad('')
+      setMensaje('Lote registrado correctamente.')
+      await cargarDatos()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo registrar el lote')
+    }
+  }
+
+  async function registrarPesaje(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setMensaje('')
+    setError('')
+
+    try {
+      const resultado = await enviar('pesajes', {
+        idLote,
+        pesoNuevo: Number(pesoNuevo),
+      })
+
+      setPesoNuevo('')
+      setMensaje(
+        `Pesaje registrado. Consumo: ${resultado.cantidadConsumida} gramos.`,
+      )
+      await cargarDatos()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo registrar el pesaje')
+    }
+  }
+
+  function fecha(valor: string) {
+    return new Date(valor).toLocaleString('es-MX')
+  }
+
+  return (
+    <section className="content-card almacen-quimico">
+      <div className="section-heading">
+        <div>
+          <h3>Almacén químico</h3>
+          <p>Administración de reactivos, lotes, consumo y existencias</p>
+        </div>
+        <button type="button" onClick={() => void cargarDatos()} disabled={cargando}>
+          {cargando ? 'Actualizando...' : 'Actualizar'}
+        </button>
+      </div>
+
+      <div className="almacen-resumen">
+        <article>
+          <span>Reactivos</span>
+          <strong>{reactivos.length}</strong>
+        </article>
+        <article>
+          <span>Lotes registrados</span>
+          <strong>{lotes.length}</strong>
+        </article>
+        <article>
+          <span>Pesajes</span>
+          <strong>{pesajes.length}</strong>
+        </article>
+        <article>
+          <span>Movimientos</span>
+          <strong>{movimientos.length}</strong>
+        </article>
+      </div>
+
+      <nav className="almacen-tabs">
+        {(['reactivos', 'lotes', 'pesajes', 'movimientos'] as Seccion[]).map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={seccion === item ? 'seleccionado' : ''}
+            onClick={() => {
+              setSeccion(item)
+              setMensaje('')
+              setError('')
+            }}
+          >
+            {item.charAt(0).toUpperCase() + item.slice(1)}
+          </button>
+        ))}
+      </nav>
+
+      <h3>{encabezados[seccion]}</h3>
+
+      {mensaje && <p className="almacen-exito">{mensaje}</p>}
+      {error && <p className="almacen-error">{error}</p>}
+
+      {cargando && <p>Consultando información...</p>}
+
+      {seccion === 'reactivos' && (
+        <>
+          <form className="almacen-formulario" onSubmit={registrarReactivo}>
+            <label>Nombre del reactivo<input required value={nombre} onChange={e => setNombre(e.target.value)} /></label>
+            <label>Número CAS<input value={cas} onChange={e => setCas(e.target.value)} /></label>
+            <label>Fórmula química<input value={formula} onChange={e => setFormula(e.target.value)} /></label>
+            <label>Unidad de medida
+              <select value={unidad} onChange={e => setUnidad(e.target.value)}>
+                <option value="GRAMOS">Gramos</option>
+                <option value="MILILITROS">Mililitros</option>
+                <option value="KILOGRAMOS">Kilogramos</option>
+                <option value="LITROS">Litros</option>
+                <option value="UNIDADES">Unidades</option>
+              </select>
+            </label>
+            <label className="ancho-completo">Descripción<textarea value={descripcion} onChange={e => setDescripcion(e.target.value)} /></label>
+            <button type="submit">Registrar reactivo</button>
+          </form>
+
+          <div className="table-container">
+            <table>
+              <thead><tr><th>Nombre</th><th>CAS</th><th>Fórmula</th><th>Unidad</th><th>Estado</th></tr></thead>
+              <tbody>
+                {reactivos.map(r => (
+                  <tr key={r.id}>
+                    <td>{r.nombre}</td><td>{r.numeroCas || '—'}</td>
+                    <td>{r.formulaQuimica || '—'}</td><td>{r.unidadMedida}</td>
+                    <td>{r.activo ? 'Activo' : 'Inactivo'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {seccion === 'lotes' && (
+        <>
+          <form className="almacen-formulario" onSubmit={registrarLote}>
+            <label>Reactivo
+              <select required value={idReactivo} onChange={e => setIdReactivo(e.target.value)}>
+                <option value="">Selecciona un reactivo</option>
+                {reactivos.filter(r => r.activo).map(r => (
+                  <option key={r.id} value={r.id}>{r.nombre}</option>
+                ))}
+              </select>
+            </label>
+            <label>Código del lote<input required value={codigo} onChange={e => setCodigo(e.target.value)} /></label>
+            <label>Cantidad inicial<input required type="number" min="0.001" step="0.001" value={cantidadInicial} onChange={e => setCantidadInicial(e.target.value)} /></label>
+            <label>Fecha de entrada<input required type="date" value={fechaEntrada} onChange={e => setFechaEntrada(e.target.value)} /></label>
+            <label>Fecha de caducidad<input type="date" value={fechaCaducidad} onChange={e => setFechaCaducidad(e.target.value)} /></label>
+            <button type="submit">Registrar entrada</button>
+          </form>
+
+          <div className="table-container">
+            <table>
+              <thead><tr><th>Lote</th><th>Reactivo</th><th>Inicial</th><th>Existencia</th><th>Entrada</th><th>Caducidad</th></tr></thead>
+              <tbody>
+                {lotes.map(l => (
+                  <tr key={l.id}>
+                    <td>{l.codigo}</td><td>{l.reactivo?.nombre}</td>
+                    <td>{Number(l.cantidadInicial).toFixed(3)}</td>
+                    <td>{Number(l.existenciaActual).toFixed(3)} {l.reactivo?.unidadMedida}</td>
+                    <td>{l.fechaEntrada}</td><td>{l.fechaCaducidad || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {seccion === 'pesajes' && (
+        <>
+          <form className="almacen-formulario" onSubmit={registrarPesaje}>
+            <label>Lote
+              <select required value={idLote} onChange={e => setIdLote(e.target.value)}>
+                <option value="">Selecciona un lote</option>
+                {lotes.map(l => (
+                  <option key={l.id} value={l.id}>
+                    {l.codigo} — {l.reactivo?.nombre} ({l.existenciaActual} {l.reactivo?.unidadMedida})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>Peso nuevo<input required type="number" min="0" step="0.001" value={pesoNuevo} onChange={e => setPesoNuevo(e.target.value)} /></label>
+            {idLote && (
+              <p className="ancho-completo">
+                Existencia actual: {lotes.find(l => l.id === idLote)?.existenciaActual} {lotes.find(l => l.id === idLote)?.reactivo?.unidadMedida}
+              </p>
+            )}
+            <button type="submit">Registrar pesaje y consumo</button>
+          </form>
+
+          <div className="table-container">
+            <table>
+              <thead><tr><th>Fecha</th><th>Lote</th><th>Reactivo</th><th>Peso anterior</th><th>Peso nuevo</th><th>Consumo</th></tr></thead>
+              <tbody>
+                {pesajes.map(p => (
+                  <tr key={p.id}>
+                    <td>{fecha(p.fechaPesaje)}</td><td>{p.lote?.codigo}</td>
+                    <td>{p.lote?.reactivo?.nombre}</td>
+                    <td>{Number(p.pesoAnterior).toFixed(3)}</td>
+                    <td>{Number(p.pesoNuevo).toFixed(3)}</td>
+                    <td>{Number(p.cantidadConsumida).toFixed(3)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {seccion === 'movimientos' && (
+        <div className="table-container">
+          <table>
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Lote</th><th>Reactivo</th><th>Cantidad</th><th>Existencia anterior</th><th>Existencia nueva</th><th>Observaciones</th></tr></thead>
+            <tbody>
+              {movimientos.map(m => (
+                <tr key={m.id}>
+                  <td>{fecha(m.fechaMovimiento)}</td><td>{m.tipo}</td>
+                  <td>{m.lote?.codigo}</td><td>{m.lote?.reactivo?.nombre}</td>
+                  <td>{Number(m.cantidad).toFixed(3)}</td>
+                  <td>{Number(m.existenciaAnterior).toFixed(3)}</td>
+                  <td>{Number(m.existenciaNueva).toFixed(3)}</td>
+                  <td>{m.observaciones || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}

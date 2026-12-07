@@ -10,6 +10,10 @@ import { LaboratoriosModule } from './laboratorios/laboratorios.module';
 import { InventarioModule } from './inventario/inventario.module';
 import { AcademicoModule } from './academico/academico.module';
 import { PrestamosModule } from './prestamos/prestamos.module';
+import { ReactivosModule } from './reactivos/reactivos.module';
+import { LotesModule } from './lotes/lotes.module';
+import { PesajesModule } from './pesajes/pesajes.module';
+import { MovimientosModule } from './movimientos/movimientos.module';
 
 @Module({
   imports: [
@@ -39,6 +43,10 @@ import { PrestamosModule } from './prestamos/prestamos.module';
     InventarioModule,
     AcademicoModule,
     PrestamosModule,
+    ReactivosModule,
+    LotesModule,
+    PesajesModule,
+    MovimientosModule,
   ],
 
   controllers: [],

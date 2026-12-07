@@ -1,0 +1,164 @@
+﻿.almacen-quimico {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.almacen-resumen {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.almacen-resumen article {
+  background: #f4f6f9;
+  border: 1px solid #e3e8ef;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.almacen-resumen span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.almacen-resumen strong {
+  color: #09264d;
+  font-size: 27px;
+}
+
+.almacen-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid #e3e8ef;
+  padding-bottom: 14px;
+}
+
+.almacen-tabs button {
+  background: #f1f4f8;
+  color: #334155;
+  border: 1px solid #dce3eb;
+  border-radius: 8px;
+  padding: 10px 17px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.almacen-tabs button.seleccionado {
+  background: #09264d;
+  color: white;
+  border-color: #09264d;
+}
+
+.almacen-formulario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  background: #f8fafc;
+  border: 1px solid #e3e8ef;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.almacen-formulario label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.almacen-formulario input,
+.almacen-formulario select,
+.almacen-formulario textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 11px;
+  background: white;
+  color: #1e293b;
+  font: inherit;
+}
+
+.almacen-formulario textarea {
+  min-height: 75px;
+  resize: vertical;
+}
+
+.almacen-formulario .ancho-completo {
+  grid-column: 1 / -1;
+}
+
+.almacen-formulario button {
+  justify-self: start;
+  background: #f58220;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.almacen-formulario button:hover {
+  background: #dc6d10;
+}
+
+.almacen-exito {
+  padding: 12px;
+  border-radius: 8px;
+  background: #e8f7ed;
+  color: #176b37;
+}
+
+.almacen-error {
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff0f0;
+  color: #a32323;
+  overflow-wrap: anywhere;
+}
+
+.almacen-quimico .table-container {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.almacen-quimico table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.almacen-quimico th,
+.almacen-quimico td {
+  padding: 12px;
+  border-bottom: 1px solid #e5eaf0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.almacen-quimico th {
+  background: #f1f4f8;
+  color: #334155;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .almacen-resumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .almacen-formulario {
+    grid-template-columns: 1fr;
+  }
+
+  .almacen-formulario .ancho-completo {
+    grid-column: auto;
+  }
+}

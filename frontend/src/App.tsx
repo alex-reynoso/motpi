@@ -9,6 +9,7 @@ import {
 
 import './App.css'
 import Login, { type Usuario } from './auth/Login'
+import AlmacenQuimico from './components/almacen/AlmacenQuimico'
 
 // -------------------- API --------------------
 
@@ -56,7 +57,7 @@ interface Recurso {
     ubicacion: string
   } | null
 }
- 
+
 interface Materia {
   id_materia: number
   nombre: string
@@ -136,7 +137,7 @@ const formatearFecha = (fecha: string | null | undefined) => {
 
   let fechaString = fecha
 
-  // Si la fecha viene SIN zona horaria (no termina en Z y no tiene +), 
+  // Si la fecha viene SIN zona horaria (no termina en Z y no tiene +),
   // le agregamos la Z para forzar a JS a interpretarla como UTC.
   // Si ya viene con la Z (como parece ser el caso), la dejamos intacta.
   if (!fechaString.endsWith('Z') && !fechaString.includes('+')) {
@@ -146,10 +147,10 @@ const formatearFecha = (fecha: string | null | undefined) => {
   const fechaValida = new Date(fechaString)
 
   if (Number.isNaN(fechaValida.getTime())) {
-    return 'Fecha no válida'
+    return 'Fecha no vÃ¡lida'
   }
 
-  // Al no especificar timeZone, usará la zona horaria local (México)
+  // Al no especificar timeZone, usarÃ¡ la zona horaria local (MÃ©xico)
   return new Intl.DateTimeFormat('es-MX', {
     dateStyle: 'short',
     timeStyle: 'short',
@@ -162,7 +163,7 @@ const formatearFechaSolicitud = (fecha: string | null | undefined) => {
   const fechaValida = new Date(fecha)
 
   if (Number.isNaN(fechaValida.getTime())) {
-    return 'Fecha no válida'
+    return 'Fecha no vÃ¡lida'
   }
 
   return new Intl.DateTimeFormat('es-MX', {
@@ -219,15 +220,15 @@ async function consultarAPI<T>(
 
   if (!respuesta.ok) {
     if (respuesta.status === 401) {
-      throw new Error('Sesión expirada. Inicia sesión nuevamente.')
+      throw new Error('SesiÃ³n expirada. Inicia sesiÃ³n nuevamente.')
     }
 
     if (respuesta.status === 403) {
-      throw new Error('No tienes permisos para consultar esta información.')
+      throw new Error('No tienes permisos para consultar esta informaciÃ³n.')
     }
 
     throw new Error(
-      `Error del servidor (${respuesta.status}). Verifica que el backend esté activo.`,
+      `Error del servidor (${respuesta.status}). Verifica que el backend estÃ© activo.`,
     )
   }
 
@@ -275,16 +276,16 @@ const obtenerFechaHoraMinima = () => {
 // -------------------- COMPONENTE --------------------
 
 function App() {
-  // Autenticación.
+  // AutenticaciÃ³n.
   const [tokenSesion, setTokenSesion] = useState<string | null>(null)
   const [usuarioSesion, setUsuarioSesion] = useState<Usuario | null>(null)
 
-  // Personalización institucional.
+  // PersonalizaciÃ³n institucional.
   const [temaSeleccionado, setTemaSeleccionado] =
     useState<Tema>('motpi')
 
   const [nombreInstitucion, setNombreInstitucion] =
-    useState('Institución educativa')
+    useState('InstituciÃ³n educativa')
 
   const [logoInstitucion, setLogoInstitucion] =
     useState<string | null>(null)
@@ -296,7 +297,7 @@ function App() {
   const [cargandoInventario, setCargandoInventario] = useState(false)
   const [errorInventario, setErrorInventario] = useState('')
 
-  // Materias y formulario de préstamo del estudiante.
+  // Materias y formulario de prÃ©stamo del estudiante.
   const [materias, setMaterias] = useState<Materia[]>([])
   const [cargandoMaterias, setCargandoMaterias] = useState(false)
   const [errorMaterias, setErrorMaterias] = useState('')
@@ -313,7 +314,7 @@ function App() {
   const [cargandoSolicitudes, setCargandoSolicitudes] = useState(false)
   const [errorSolicitudes, setErrorSolicitudes] = useState('')
 
-  // Devolución de préstamos.
+  // DevoluciÃ³n de prÃ©stamos.
   const [devolviendoPrestamoId, setDevolviendoPrestamoId] =
     useState<string | null>(null)
   const [mensajeDevolucion, setMensajeDevolucion] = useState('')
@@ -334,7 +335,7 @@ function App() {
   const esEncargado =
     rol === 'ENCARGADO_LABORATORIO'
 
-  // Solo administración puede modificar el tema institucional.
+  // Solo administraciÃ³n puede modificar el tema institucional.
   const puedeCambiarTema = esAdministrador || esAdministrativo
 
   const puedeConsultarSolicitudes =
@@ -346,7 +347,7 @@ function App() {
   const puedeAdministrar =
     esAdministrador
 
-  // -------------------- AUTENTICACIÓN --------------------
+  // -------------------- AUTENTICACIÃ“N --------------------
 
   const iniciarSesion = (
     token: string,
@@ -405,7 +406,7 @@ function App() {
       )
 
       if (!datos.success || !Array.isArray(datos.recursos)) {
-        throw new Error('La respuesta del inventario no es válida.')
+        throw new Error('La respuesta del inventario no es vÃ¡lida.')
       }
 
       setRecursos(datos.recursos)
@@ -438,7 +439,7 @@ function App() {
       )
 
       if (!datos.success || !Array.isArray(datos.materias)) {
-        throw new Error('La respuesta de materias no es válida.')
+        throw new Error('La respuesta de materias no es vÃ¡lida.')
       }
 
       setMaterias(datos.materias)
@@ -486,7 +487,7 @@ function App() {
       )
 
       if (!datos.success || !Array.isArray(datos.solicitudes)) {
-        throw new Error('La respuesta de solicitudes no es válida.')
+        throw new Error('La respuesta de solicitudes no es vÃ¡lida.')
       }
 
       setSolicitudes(datos.solicitudes)
@@ -506,13 +507,13 @@ function App() {
     esEstudiante,
   ])
 
-  // -------------------- DEVOLUCIÓN DE PRÉSTAMOS --------------------
+  // -------------------- DEVOLUCIÃ“N DE PRÃ‰STAMOS --------------------
 
   const registrarDevolucion = async (idPrestamo: string) => {
     if (!tokenSesion || devolviendoPrestamoId) return
 
     const confirmar = window.confirm(
-      '¿Confirmas que deseas registrar la devolución de este préstamo?',
+      'Â¿Confirmas que deseas registrar la devoluciÃ³n de este prÃ©stamo?',
     )
 
     if (!confirmar) return
@@ -533,12 +534,12 @@ function App() {
 
       if (respuesta?.success === false) {
         throw new Error(
-          respuesta.mensaje || 'No fue posible registrar la devolución.',
+          respuesta.mensaje || 'No fue posible registrar la devoluciÃ³n.',
         )
       }
 
       setMensajeDevolucion(
-        respuesta?.mensaje || 'Devolución registrada correctamente.',
+        respuesta?.mensaje || 'DevoluciÃ³n registrada correctamente.',
       )
 
       await Promise.all([
@@ -549,7 +550,7 @@ function App() {
       setErrorDevolucion(
         error instanceof Error
           ? error.message
-          : 'Ocurrió un error al registrar la devolución.',
+          : 'OcurriÃ³ un error al registrar la devoluciÃ³n.',
       )
     } finally {
       setDevolviendoPrestamoId(null)
@@ -612,7 +613,7 @@ function App() {
       fechaDevolucionLocal.getTime() <= Date.now()
     ) {
       setErrorFormulario(
-        'Selecciona una fecha y hora de devolución posteriores al momento actual.',
+        'Selecciona una fecha y hora de devoluciÃ³n posteriores al momento actual.',
       )
       return
     }
@@ -649,14 +650,14 @@ function App() {
       setErrorFormulario(
         error instanceof Error
           ? error.message
-          : 'Ocurrió un error al enviar la solicitud.',
+          : 'OcurriÃ³ un error al enviar la solicitud.',
       )
     } finally {
       setEnviandoSolicitud(false)
     }
   }
 
-  // Actualizar información.
+  // Actualizar informaciÃ³n.
   const actualizarDashboard = () => {
     void Promise.all([
       cargarInventario(),
@@ -665,7 +666,7 @@ function App() {
     ])
   }
 
-  // -------------------- ESTADÍSTICAS --------------------
+  // -------------------- ESTADÃSTICAS --------------------
 
   const estadisticas = useMemo(() => {
     const pendientes = solicitudes.filter(
@@ -697,7 +698,7 @@ function App() {
     }
   }, [solicitudes, recursos])
 
-  // -------------------- PERSONALIZACIÓN --------------------
+  // -------------------- PERSONALIZACIÃ“N --------------------
 
   const tema = temas[temaSeleccionado]
 
@@ -707,7 +708,7 @@ function App() {
     '--institution-accent': tema.accent,
   } as CSSProperties
 
-  // Validación del logotipo.
+  // ValidaciÃ³n del logotipo.
   const manejarLogo = (event: ChangeEvent<HTMLInputElement>) => {
     const archivo = event.target.files?.[0]
 
@@ -767,69 +768,50 @@ function App() {
 
   return (
     <div className="app" style={estilosInstitucionales}>
-      {/* MENÚ LATERAL */}
+      {/* MENÃš LATERAL */}
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-logo">M</div>
           <div>
             <h1>MOTPI</h1>
-            <span>Motor de Políticas Institucionales</span>
+            <span>Motor de PolÃ­ticas Institucionales</span>
           </div>
         </div>
 
         <nav>
-          <p className="nav-label">MENÚ PRINCIPAL</p>
+          <p className="nav-label">MENÃš PRINCIPAL</p>
 
           <a className="active" href="#dashboard">
-            <span className="nav-icon">▦</span>
+            <span className="nav-icon">â–¦</span>
             <span>Dashboard</span>
           </a>
 
-          {esEstudiante && (
-            <a href="#nueva-solicitud">
-              <span className="nav-icon">＋</span>
-              <span>Nueva solicitud</span>
-            </a>
-          )}
 
-          {puedeConsultarSolicitudes && (
-            <a href="#solicitudes">
-              <span className="nav-icon">▣</span>
-              <span>
-                {esEstudiante ? 'Mis solicitudes' : 'Solicitudes'}
-              </span>
-            </a>
-          )}
-
-          <a href="#inventario">
-            <span className="nav-icon">⌕</span>
-            <span>Inventario</span>
-          </a>
 
           {(esAdministrador || esEncargado) && (
-            <a href="#prestamos">
-              <span className="nav-icon">⌂</span>
-              <span>Préstamos</span>
+            <a href="#almacen-quimico">
+              <span className="nav-icon">âš—</span>
+              <span>AlmacÃ©n quÃ­mico</span>
             </a>
           )}
 
           {puedeAdministrar && (
             <>
-              <p className="nav-label">ADMINISTRACIÓN</p>
+              <p className="nav-label">ADMINISTRACIÃ“N</p>
 
               <a href="#usuarios">
-                <span className="nav-icon">♙</span>
+                <span className="nav-icon">â™™</span>
                 <span>Usuarios</span>
               </a>
 
               <a href="#politicas">
-                <span className="nav-icon">⚙</span>
-                <span>Políticas</span>
+                <span className="nav-icon">âš™</span>
+                <span>PolÃ­ticas</span>
               </a>
 
               <a href="#auditoria">
-                <span className="nav-icon">▤</span>
-                <span>Auditoría</span>
+                <span className="nav-icon">â–¤</span>
+                <span>AuditorÃ­a</span>
               </a>
             </>
           )}
@@ -846,10 +828,10 @@ function App() {
           <button
             type="button"
             onClick={cerrarSesion}
-            title="Cerrar sesión"
-            aria-label="Cerrar sesión"
+            title="Cerrar sesiÃ³n"
+            aria-label="Cerrar sesiÃ³n"
           >
-            ↪
+            â†ª
           </button>
         </div>
       </aside>
@@ -890,7 +872,7 @@ function App() {
         <section className="welcome">
           <div className="welcome-content">
             <span className="eyebrow">
-              PLATAFORMA DE AUTORIZACIÓN CONTEXTUAL
+              PLATAFORMA DE AUTORIZACIÃ“N CONTEXTUAL
             </span>
 
             <h2>Bienvenido a MOTPI</h2>
@@ -901,7 +883,7 @@ function App() {
             </p>
 
             <span className="institution-name">
-              {nombreInstitucion || 'Institución educativa'}
+              {nombreInstitucion || 'InstituciÃ³n educativa'}
             </span>
           </div>
 
@@ -919,7 +901,7 @@ function App() {
 
         {puedeCambiarTema && (
           <>
-          {/* PERSONALIZACIÓN */}
+          {/* PERSONALIZACIÃ“N */}
           <section className="settings-grid">
             <article className="settings-card">
               <div className="settings-heading">
@@ -927,7 +909,7 @@ function App() {
                   <h3>Identidad visual</h3>
                   <p>Personaliza los colores institucionales.</p>
                 </div>
-                <span className="settings-icon">◈</span>
+                <span className="settings-icon">â—ˆ</span>
               </div>
 
               {puedeCambiarTema ? (
@@ -981,11 +963,11 @@ function App() {
                   <h3>Datos institucionales</h3>
                   <p>Configura el nombre y logotipo.</p>
                 </div>
-                <span className="settings-icon">⌂</span>
+                <span className="settings-icon">âŒ‚</span>
               </div>
 
               <label htmlFor="institution-name">
-                Nombre de la institución
+                Nombre de la instituciÃ³n
               </label>
 
               <input
@@ -995,7 +977,7 @@ function App() {
                 onChange={(event) =>
                   setNombreInstitucion(event.target.value)
                 }
-                placeholder="Nombre de la institución"
+                placeholder="Nombre de la instituciÃ³n"
                 maxLength={100}
               />
 
@@ -1028,7 +1010,7 @@ function App() {
 
                 <div>
                   <strong>
-                    {nombreInstitucion || 'Institución educativa'}
+                    {nombreInstitucion || 'InstituciÃ³n educativa'}
                   </strong>
                   <small>Identidad institucional</small>
                 </div>
@@ -1037,9 +1019,9 @@ function App() {
           </section>
                   </>
         )}
-        {/* ESTADÍSTICAS */}
+        {/* ESTADÃSTICAS */}
         <section className="stats">
-          {puedeConsultarSolicitudes && (
+          {false && puedeConsultarSolicitudes && (
             <>
               <article className="stat-card">
                 <span>
@@ -1085,7 +1067,7 @@ function App() {
         </section>
 
         {/* RESUMEN DE DECISIONES */}
-        {puedeConsultarSolicitudes && (
+        {false && puedeConsultarSolicitudes && (
           <section className="stats">
             <article className="stat-card">
               <span>Solicitudes denegadas</span>
@@ -1106,14 +1088,14 @@ function App() {
         )}
 
         {/* FORMULARIO DE SOLICITUD */}
-        {esEstudiante && (
+        {false && esEstudiante && (
           <section className="content-card" id="nueva-solicitud">
             <div className="section-heading">
               <div>
-                <h3>Nueva solicitud de préstamo</h3>
+                <h3>Nueva solicitud de prÃ©stamo</h3>
                 <p>
                   Selecciona la materia, los equipos y la fecha prevista
-                  de devolución. MOTPI evaluará tu solicitud.
+                  de devoluciÃ³n. MOTPI evaluarÃ¡ tu solicitud.
                 </p>
               </div>
             </div>
@@ -1170,7 +1152,7 @@ function App() {
 
                 <div className="form-group">
                   <label htmlFor="fecha-devolucion">
-                    Fecha y hora prevista de devolución
+                    Fecha y hora prevista de devoluciÃ³n
                   </label>
 
                   <input
@@ -1190,8 +1172,8 @@ function App() {
                 <div className="form-group">
                   <label>Selecciona los equipos</label>
                   <p className="form-hint">
-                    Puedes seleccionar varios equipos. La autorización
-                    se evaluará para el conjunto de recursos.
+                    Puedes seleccionar varios equipos. La autorizaciÃ³n
+                    se evaluarÃ¡ para el conjunto de recursos.
                   </p>
                 </div>
 
@@ -1236,7 +1218,7 @@ function App() {
                           <span>
                             <strong>{recurso.nombre}</strong>
                             <small>
-                              {recurso.tipo} · Serie:{' '}
+                              {recurso.tipo} Â· Serie:{' '}
                               {recurso.numero_serie || 'No asignada'}
                             </small>
                           </span>
@@ -1277,30 +1259,30 @@ function App() {
                     : 'Enviar solicitud a MOTPI'}
                 </button>
 
-                {/* RESULTADO DE LA EVALUACIÓN */}
-                {resultadoSolicitud && (
+                {/* RESULTADO DE LA EVALUACIÃ“N */}
+                {resultadoSolicitud !== null && (
                   <div
                     className={`decision-result ${
-                      obtenerClaseEstado(resultadoSolicitud.decision)
+                      obtenerClaseEstado(resultadoSolicitud!.decision)
                     }`}
                   >
                     <h4>
                       Resultado de MOTPI:{' '}
-                      {resultadoSolicitud.decision}
+                      {resultadoSolicitud!.decision}
                     </h4>
 
                     <p>
-                      {resultadoSolicitud.justificacion}
+                      {resultadoSolicitud!.justificacion}
                     </p>
 
                     <small>
-                      Solicitud: {resultadoSolicitud.id_solicitud}
+                      Solicitud: {resultadoSolicitud!.id_solicitud}
                     </small>
 
-                    {resultadoSolicitud.prestamo && (
+                    {resultadoSolicitud!.prestamo && (
                       <p>
-                        Préstamo registrado correctamente. Estado:{' '}
-                        {resultadoSolicitud.prestamo.estado}
+                        PrÃ©stamo registrado correctamente. Estado:{' '}
+                        {resultadoSolicitud!.prestamo!.estado}
                       </p>
                     )}
                   </div>
@@ -1311,6 +1293,7 @@ function App() {
         )}
 
         {/* INVENTARIO */}
+        {false && (
         <section
           className="content-card inventory-section"
           id="inventario"
@@ -1370,7 +1353,7 @@ function App() {
                     key={recurso.id_recurso}
                   >
                     <div className="resource-card-heading">
-                      <span className="resource-icon">▣</span>
+                      <span className="resource-icon">â–£</span>
 
                       <span
                         className={`resource-status ${
@@ -1401,7 +1384,7 @@ function App() {
                       </span>
 
                       <span>
-                        <strong>Ubicación:</strong>{' '}
+                        <strong>UbicaciÃ³n:</strong>{' '}
                         {recurso.laboratorio?.ubicacion ||
                           'No especificada'}
                       </span>
@@ -1417,8 +1400,9 @@ function App() {
               </div>
             )}
         </section>
-                {/* SOLICITUDES */}
-        {puedeConsultarSolicitudes && (
+        )}
+        {/* SOLICITUDES */}
+        {false && puedeConsultarSolicitudes && (
           <section className="content-card" id="solicitudes">
             <div className="section-heading">
               <div>
@@ -1465,7 +1449,7 @@ function App() {
               !errorSolicitudes &&
               solicitudes.length === 0 && (
                 <p className="inventory-message">
-                  Todavía no hay solicitudes registradas.
+                  TodavÃ­a no hay solicitudes registradas.
                 </p>
               )}
 
@@ -1479,7 +1463,7 @@ function App() {
                         {!esEstudiante && <th>Solicitante</th>}
                         <th>Equipo(s)</th>
                         <th>Fecha</th>
-                        <th>Decisión MOTPI</th>
+                        <th>DecisiÃ³n MOTPI</th>
                         <th>Estado</th>
                       </tr>
                     </thead>
@@ -1513,7 +1497,7 @@ function App() {
                               solicitud.fecha_solicitud
                             )}
                           </td>
- 
+
                           <td>
                             {solicitud.decision ? (
                               <div>
@@ -1530,7 +1514,7 @@ function App() {
                                 </small>
                               </div>
                             ) : (
-                              'Sin evaluación'
+                              'Sin evaluaciÃ³n'
                             )}
                           </td>
 
@@ -1552,14 +1536,14 @@ function App() {
           </section>
         )}
 
-        {/* PRÉSTAMOS */}
-        {(esAdministrador || esEncargado) && (
+        {/* PRÃ‰STAMOS */}
+        {false && (esAdministrador || esEncargado) && (
           <section className="content-card" id="prestamos">
             <div className="section-heading">
               <div>
-                <h3>Estado de los préstamos</h3>
+                <h3>Estado de los prÃ©stamos</h3>
                 <p>
-                  Información de entrega y devolución de equipos
+                  InformaciÃ³n de entrega y devoluciÃ³n de equipos
                 </p>
               </div>
             </div>
@@ -1579,7 +1563,7 @@ function App() {
             {solicitudes.filter((solicitud) => solicitud.prestamo)
               .length === 0 ? (
               <p className="inventory-message">
-                No hay préstamos registrados.
+                No hay prÃ©stamos registrados.
               </p>
             ) : (
               <div className="table-container">
@@ -1589,9 +1573,9 @@ function App() {
                       <th>Solicitante</th>
                       <th>Equipos</th>
                       <th>Entrega</th>
-                      <th>Devolución prevista</th>
+                      <th>DevoluciÃ³n prevista</th>
                       <th>Estado</th>
-                      <th>Acción</th>
+                      <th>AcciÃ³n</th>
                     </tr>
                   </thead>
 
@@ -1651,7 +1635,7 @@ function App() {
                                 {devolviendoPrestamoId ===
                                 solicitud.prestamo.id_prestamo
                                   ? 'Registrando...'
-                                  : 'Registrar devolución'}
+                                  : 'Registrar devoluciÃ³n'}
                               </button>
                             ) : (
                               <span className="status devuelto">
@@ -1668,8 +1652,14 @@ function App() {
           </section>
         )}
 
+        {(esAdministrador || esEncargado) && (
+          <section id="almacen-quimico">
+            <AlmacenQuimico token={tokenSesion} />
+          </section>
+        )}
+
         <footer>
-          MOTPI · Motor de Políticas Institucionales · Versión de desarrollo
+          MOTPI Â· Motor de PolÃ­ticas Institucionales Â· VersiÃ³n de desarrollo
         </footer>
       </main>
     </div>

@@ -1,0 +1,6 @@
+
+# Archivos locales y respaldos de MOTPI
+backend/.env
+backend/*.dump
+frontend/src/App.tsx.respaldo
+frontend/src/App_antes_*
