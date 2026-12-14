@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+﻿import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 
@@ -18,11 +18,12 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(3000);
+  const puerto = Number(process.env.PORT ?? 3000);
+  await app.listen(puerto);
 
-  console.log(
-    'MOTPI API ejecutándose en http://localhost:3000',
-  );
+  console.log(`MOTPI API running at http://localhost:${puerto}`);
 }
 
 bootstrap();
+
+

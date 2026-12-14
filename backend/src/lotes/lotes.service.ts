@@ -92,4 +92,82 @@ export class LotesService {
       order: { fechaEntrada: 'DESC' },
     });
   }
+
+  async recomendar(idReactivo: string, metodo: string) {
+    metodo = metodo?.toUpperCase();
+
+    if (!['FIFO', 'FEFO'].includes(metodo)) {
+      throw new BadRequestException(
+        'El método debe ser FIFO o FEFO',
+      );
+    }
+
+    const hoy = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Mexico_City',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    const lotes = await this.dataSource.getRepository(Lote).find({
+      where: {
+        reactivo: { id: idReactivo },
+      },
+    });
+
+    const disponibles = lotes.filter((lote) => {
+      const existencia = Number(lote.existenciaActual);
+
+      if (existencia <= 0) return false;
+
+      if (lote.fechaCaducidad && lote.fechaCaducidad < hoy) {
+        return false;
+      }
+
+      return true;
+    });
+
+    disponibles.sort((a, b) => {
+      if (metodo === 'FIFO') {
+        const diferenciaFecha =
+          a.fechaEntrada.localeCompare(b.fechaEntrada);
+
+        if (diferenciaFecha !== 0) return diferenciaFecha;
+
+        const diferenciaRegistro =
+          new Date(a.fechaRegistro).getTime() -
+          new Date(b.fechaRegistro).getTime();
+
+        if (diferenciaRegistro !== 0) return diferenciaRegistro;
+
+        return a.id.localeCompare(b.id);
+      }
+
+      if (!a.fechaCaducidad) return 1;
+      if (!b.fechaCaducidad) return -1;
+
+      const diferenciaCaducidad =
+        a.fechaCaducidad.localeCompare(b.fechaCaducidad);
+
+      if (diferenciaCaducidad !== 0) return diferenciaCaducidad;
+
+      const diferenciaEntrada =
+        a.fechaEntrada.localeCompare(b.fechaEntrada);
+
+      if (diferenciaEntrada !== 0) return diferenciaEntrada;
+
+      return new Date(a.fechaRegistro).getTime() -
+        new Date(b.fechaRegistro).getTime();
+    });
+
+    return {
+      metodo,
+      loteRecomendado: disponibles[0] || null,
+      lotesDisponibles: disponibles,
+      mensaje: disponibles.length
+        ? 'Lotes recomendados correctamente'
+        : 'No existen lotes disponibles para este reactivo',
+    };
+  }
 }
+

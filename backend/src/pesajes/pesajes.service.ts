@@ -1,4 +1,4 @@
-import {
+﻿import {
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -12,11 +12,18 @@ import { Movimiento } from '../movimientos/entities/movimiento.entity';
 export class PesajesService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async crear(datos: any) {
+  async crear(datos: { idLote: string; pesoNuevo: number }) {
     const pesoNuevo = Number(datos.pesoNuevo);
 
-    if (!datos.idLote || !Number.isFinite(pesoNuevo) || pesoNuevo < 0) {
-      throw new BadRequestException('Lote y peso nuevo v�lido son obligatorios');
+    if (
+      !datos.idLote ||
+      !Number.isFinite(pesoNuevo) ||
+      pesoNuevo < 0 ||
+      !Number.isInteger(pesoNuevo * 1000)
+    ) {
+      throw new BadRequestException(
+        'Lote y peso válido con máximo tres decimales son obligatorios',
+      );
     }
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -34,6 +41,19 @@ export class PesajesService {
         throw new NotFoundException('El lote no existe');
       }
 
+      const hoy = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Mexico_City',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+
+      if (lote.fechaCaducidad && lote.fechaCaducidad < hoy) {
+        throw new BadRequestException(
+          'No se puede registrar consumo de un lote caducado',
+        );
+      }
+
       const pesoAnterior = Number(lote.existenciaActual);
 
       if (pesoNuevo > pesoAnterior) {
@@ -42,7 +62,20 @@ export class PesajesService {
         );
       }
 
-      const cantidadConsumida = pesoAnterior - pesoNuevo;
+      if (pesoNuevo === pesoAnterior) {
+        await queryRunner.rollbackTransaction();
+
+        return {
+          actualizado: false,
+          mensaje: 'El peso no cambió. No se registraron modificaciones.',
+          existenciaActual: pesoAnterior,
+          cantidadConsumida: 0,
+        };
+      }
+
+      const cantidadConsumida = Number(
+        (pesoAnterior - pesoNuevo).toFixed(3),
+      );
 
       lote.existenciaActual = pesoNuevo;
       await queryRunner.manager.save(Lote, lote);
@@ -70,6 +103,7 @@ export class PesajesService {
       await queryRunner.commitTransaction();
 
       return {
+        actualizado: true,
         mensaje: 'Pesaje y movimiento registrados correctamente',
         pesaje: resultado,
         movimiento,
@@ -77,7 +111,9 @@ export class PesajesService {
         cantidadConsumida,
       };
     } catch (error) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       throw error;
     } finally {
       await queryRunner.release();

@@ -4,3 +4,7 @@ backend/.env
 backend/*.dump
 frontend/src/App.tsx.respaldo
 frontend/src/App_antes_*
+respaldo_cambios_motpi.patch
+respaldo_motpi/
+backend/src/lotes/*.respaldo.ts
+backend/src/pesajes/*.respaldo.ts

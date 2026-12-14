@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import './AlmacenQuimico.css'
 
 const API = 'http://localhost:3000/api/v1'
@@ -43,6 +43,13 @@ interface Movimiento {
   lote: Lote
 }
 
+
+interface Recomendacion {
+  metodo: string
+  loteRecomendado: Lote | null
+  lotesDisponibles: Lote[]
+  mensaje: string
+}
 type Seccion = 'reactivos' | 'lotes' | 'pesajes' | 'movimientos'
 
 interface Props {
@@ -55,6 +62,11 @@ export default function AlmacenQuimico({ token }: Props) {
   const [lotes, setLotes] = useState<Lote[]>([])
   const [pesajes, setPesajes] = useState<Pesaje[]>([])
   const [movimientos, setMovimientos] = useState<Movimiento[]>([])
+  const [filtroFechaInicio, setFiltroFechaInicio] = useState('')
+  const [filtroFechaFin, setFiltroFechaFin] = useState('')
+  const [filtroTipo, setFiltroTipo] = useState('')
+  const [filtroReactivo, setFiltroReactivo] = useState('')
+  const [filtroLote, setFiltroLote] = useState('')
   const [cargando, setCargando] = useState(false)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
@@ -75,6 +87,10 @@ export default function AlmacenQuimico({ token }: Props) {
 
   const [idLote, setIdLote] = useState('')
   const [pesoNuevo, setPesoNuevo] = useState('')
+  const [idReactivoConsumo, setIdReactivoConsumo] = useState('')
+  const [metodoConsumo, setMetodoConsumo] = useState('FEFO')
+  const [recomendacion, setRecomendacion] = useState<Recomendacion | null>(null)
+  const [consultandoRecomendacion, setConsultandoRecomendacion] = useState(false)
 
   const encabezados: Record<Seccion, string> = {
     reactivos: 'Reactivos químicos',
@@ -130,6 +146,52 @@ export default function AlmacenQuimico({ token }: Props) {
       setMovimientos(m)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar los datos')
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function filtrarMovimientos(e?: FormEvent<HTMLFormElement>) {
+    e?.preventDefault()
+    setCargando(true)
+    setError('')
+
+    try {
+      const parametros = new URLSearchParams()
+
+      if (filtroFechaInicio) parametros.set('fechaInicio', filtroFechaInicio)
+      if (filtroFechaFin) parametros.set('fechaFin', filtroFechaFin)
+      if (filtroTipo) parametros.set('tipo', filtroTipo)
+      if (filtroReactivo) parametros.set('idReactivo', filtroReactivo)
+      if (filtroLote) parametros.set('idLote', filtroLote)
+
+      const consulta = parametros.toString()
+      const resultado = await consultar<Movimiento[]>(
+        `movimientos${consulta ? `?${consulta}` : ''}`,
+      )
+
+      setMovimientos(resultado)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo filtrar el historial')
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function limpiarFiltros() {
+    setFiltroFechaInicio('')
+    setFiltroFechaFin('')
+    setFiltroTipo('')
+    setFiltroReactivo('')
+    setFiltroLote('')
+    setCargando(true)
+    setError('')
+
+    try {
+      const resultado = await consultar<Movimiento[]>('movimientos')
+      setMovimientos(resultado)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo cargar el historial')
     } finally {
       setCargando(false)
     }
@@ -206,6 +268,38 @@ export default function AlmacenQuimico({ token }: Props) {
       await cargarDatos()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo registrar el pesaje')
+    }
+  }
+
+
+  async function recomendarLote() {
+    if (!idReactivoConsumo) {
+      setError('Selecciona un reactivo.')
+      return
+    }
+
+    setError('')
+    setMensaje('')
+    setRecomendacion(null)
+    setIdLote('')
+    setConsultandoRecomendacion(true)
+
+    try {
+      const resultado = await consultar<Recomendacion>(
+        `lotes/recomendacion/${encodeURIComponent(idReactivoConsumo)}?metodo=${metodoConsumo}`,
+      )
+
+      setRecomendacion(resultado)
+
+      if (resultado.loteRecomendado) {
+        setIdLote(resultado.loteRecomendado.id)
+      } else {
+        setMensaje(resultado.mensaje)
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo recomendar un lote')
+    } finally {
+      setConsultandoRecomendacion(false)
     }
   }
 
@@ -343,23 +437,102 @@ export default function AlmacenQuimico({ token }: Props) {
       {seccion === 'pesajes' && (
         <>
           <form className="almacen-formulario" onSubmit={registrarPesaje}>
-            <label>Lote
-              <select required value={idLote} onChange={e => setIdLote(e.target.value)}>
-                <option value="">Selecciona un lote</option>
-                {lotes.map(l => (
-                  <option key={l.id} value={l.id}>
-                    {l.codigo} — {l.reactivo?.nombre} ({l.existenciaActual} {l.reactivo?.unidadMedida})
-                  </option>
+            <label>Reactivo
+              <select
+                required
+                value={idReactivoConsumo}
+                onChange={e => {
+                  setIdReactivoConsumo(e.target.value)
+                  setRecomendacion(null)
+                  setIdLote('')
+                }}
+              >
+                <option value="">Selecciona un reactivo</option>
+                {reactivos.filter(r => r.activo).map(r => (
+                  <option key={r.id} value={r.id}>{r.nombre}</option>
                 ))}
               </select>
             </label>
-            <label>Peso nuevo<input required type="number" min="0" step="0.001" value={pesoNuevo} onChange={e => setPesoNuevo(e.target.value)} /></label>
-            {idLote && (
-              <p className="ancho-completo">
-                Existencia actual: {lotes.find(l => l.id === idLote)?.existenciaActual} {lotes.find(l => l.id === idLote)?.reactivo?.unidadMedida}
-              </p>
+
+            <label>Método de selección
+              <select
+                value={metodoConsumo}
+                onChange={e => {
+                  setMetodoConsumo(e.target.value)
+                  setRecomendacion(null)
+                  setIdLote('')
+                }}
+              >
+                <option value="FIFO">FIFO — Primero en entrar, primero en salir</option>
+                <option value="FEFO">FEFO — Primero en caducar, primero en salir</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => void recomendarLote()}
+              disabled={!idReactivoConsumo || consultandoRecomendacion}
+            >
+              {consultandoRecomendacion ? 'Consultando...' : 'Recomendar lote'}
+            </button>
+
+            {recomendacion && (
+              <>
+                <div className="ancho-completo">
+                  <h3>Resultado de la recomendación: {recomendacion.metodo}</h3>
+                  <p>{recomendacion.mensaje}</p>
+
+                  {recomendacion.loteRecomendado && (
+                    <p>
+                      Lote recomendado: <strong>{recomendacion.loteRecomendado.codigo}</strong>
+                      {' — '}Existencia: {recomendacion.loteRecomendado.existenciaActual}
+                      {' '}{recomendacion.loteRecomendado.reactivo?.unidadMedida}
+                    </p>
+                  )}
+                </div>
+
+                {recomendacion.lotesDisponibles.length > 0 && (
+                  <label className="ancho-completo">Lote que se utilizará
+                    <select
+                      required
+                      value={idLote}
+                      onChange={e => setIdLote(e.target.value)}
+                    >
+                      <option value="">Selecciona un lote disponible</option>
+                      {recomendacion.lotesDisponibles.map(l => (
+                        <option key={l.id} value={l.id}>
+                          {l.codigo} — {l.existenciaActual} {l.reactivo?.unidadMedida}
+                          {' — Caducidad: '}{l.fechaCaducidad || 'Sin caducidad'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                {idLote && (
+                  <p className="ancho-completo">
+                    Existencia actual: {
+                      recomendacion.lotesDisponibles.find(l => l.id === idLote)?.existenciaActual
+                    } {recomendacion.lotesDisponibles.find(l => l.id === idLote)?.reactivo?.unidadMedida}
+                  </p>
+                )}
+
+                <label>Peso nuevo
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    step="0.001"
+                    value={pesoNuevo}
+                    onChange={e => setPesoNuevo(e.target.value)}
+                  />
+                </label>
+
+                <button type="submit" disabled={!idLote || pesoNuevo === ''}>
+                  Registrar pesaje y consumo
+                </button>
+              </>
             )}
-            <button type="submit">Registrar pesaje y consumo</button>
           </form>
 
           <div className="table-container">
@@ -382,7 +555,51 @@ export default function AlmacenQuimico({ token }: Props) {
       )}
 
       {seccion === 'movimientos' && (
-        <div className="table-container">
+        <>
+          <form className="almacen-formulario" onSubmit={filtrarMovimientos}>
+            <label>Fecha inicial
+              <input type="date" value={filtroFechaInicio}
+                onChange={e => setFiltroFechaInicio(e.target.value)} />
+            </label>
+
+            <label>Fecha final
+              <input type="date" value={filtroFechaFin}
+                onChange={e => setFiltroFechaFin(e.target.value)} />
+            </label>
+
+            <label>Tipo de movimiento
+              <select value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)}>
+                <option value="">Todos</option>
+                <option value="ENTRADA">Entrada</option>
+                <option value="CONSUMO">Consumo</option>
+              </select>
+            </label>
+
+            <label>Reactivo
+              <select value={filtroReactivo} onChange={e => setFiltroReactivo(e.target.value)}>
+                <option value="">Todos</option>
+                {reactivos.map(r => (
+                  <option key={r.id} value={r.id}>{r.nombre}</option>
+                ))}
+              </select>
+            </label>
+
+            <label>Lote
+              <select value={filtroLote} onChange={e => setFiltroLote(e.target.value)}>
+                <option value="">Todos</option>
+                {lotes.map(l => (
+                  <option key={l.id} value={l.id}>{l.codigo}</option>
+                ))}
+              </select>
+            </label>
+
+            <button type="submit" disabled={cargando}>Buscar movimientos</button>
+            <button type="button" onClick={() => void limpiarFiltros()} disabled={cargando}>
+              Limpiar filtros
+            </button>
+          </form>
+
+          <div className="table-container">
           <table>
             <thead><tr><th>Fecha</th><th>Tipo</th><th>Lote</th><th>Reactivo</th><th>Cantidad</th><th>Existencia anterior</th><th>Existencia nueva</th><th>Observaciones</th></tr></thead>
             <tbody>
@@ -398,8 +615,11 @@ export default function AlmacenQuimico({ token }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
     </section>
   )
 }
+
+
