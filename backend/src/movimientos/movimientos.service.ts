@@ -23,20 +23,17 @@ export class MovimientosService {
       .leftJoinAndSelect('lote.reactivo', 'reactivo');
 
     if (filtros.fechaInicio) {
-      const inicio = new Date(filtros.fechaInicio);
-      if (isNaN(inicio.getTime())) {
-        throw new BadRequestException('Fecha inicial inválida');
-      }
-      query.andWhere('movimiento.fechaMovimiento >= :inicio', { inicio });
+      query.andWhere(
+        'movimiento.fechaMovimiento >= CAST(:inicio AS date)',
+        { inicio: filtros.fechaInicio },
+      );
     }
 
     if (filtros.fechaFin) {
-      const fin = new Date(filtros.fechaFin);
-      if (isNaN(fin.getTime())) {
-        throw new BadRequestException('Fecha final inválida');
-      }
-      fin.setDate(fin.getDate() + 1);
-      query.andWhere('movimiento.fechaMovimiento < :fin', { fin });
+      query.andWhere(
+        "movimiento.fechaMovimiento < (CAST(:fin AS date) + INTERVAL '1 day')",
+        { fin: filtros.fechaFin },
+      );
     }
 
     if (filtros.fechaInicio && filtros.fechaFin &&
@@ -63,3 +60,5 @@ export class MovimientosService {
     return query.orderBy('movimiento.fechaMovimiento', 'DESC').getMany();
   }
 }
+
+

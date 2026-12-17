@@ -25,6 +25,9 @@ export class Reactivo {
   @Column({ type: 'varchar', length: 30, default: 'GRAMOS' })
   unidadMedida: string;
 
+  @Column({ type: 'decimal', precision: 12, scale: 3, default: 0 })
+  existenciaMinima: number;
+
   @Column({ type: 'boolean', default: true })
   activo: boolean;
 

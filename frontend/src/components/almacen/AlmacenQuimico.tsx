@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+﻿import { useEffect, useState, type FormEvent } from 'react'
 import './AlmacenQuimico.css'
 
 const API = 'http://localhost:3000/api/v1'
@@ -11,6 +11,9 @@ interface Reactivo {
   descripcion: string | null
   unidadMedida: string
   activo: boolean
+  existenciaMinima: number
+  existenciaTotal: number
+  estado: 'BAJO' | 'NORMAL'
 }
 
 interface Lote {
@@ -73,9 +76,10 @@ export default function AlmacenQuimico({ token }: Props) {
 
   const [nombre, setNombre] = useState('')
   const [cas, setCas] = useState('')
-  const [formula, setFormula] = useState('')
-  const [descripcion, setDescripcion] = useState('')
+  const [formula, setFórmula] = useState('')
+  const [descripcion, setDescripción] = useState('')
   const [unidad, setUnidad] = useState('GRAMOS')
+const [existenciaMinima, setExistenciaMinima] = useState('0')
 
   const [idReactivo, setIdReactivo] = useState('')
   const [codigo, setCodigo] = useState('')
@@ -89,7 +93,7 @@ export default function AlmacenQuimico({ token }: Props) {
   const [pesoNuevo, setPesoNuevo] = useState('')
   const [idReactivoConsumo, setIdReactivoConsumo] = useState('')
   const [metodoConsumo, setMetodoConsumo] = useState('FEFO')
-  const [recomendacion, setRecomendacion] = useState<Recomendacion | null>(null)
+  const [recomendación, setRecomendacion] = useState<Recomendacion | null>(null)
   const [consultandoRecomendacion, setConsultandoRecomendacion] = useState(false)
 
   const encabezados: Record<Seccion, string> = {
@@ -213,12 +217,14 @@ export default function AlmacenQuimico({ token }: Props) {
         formulaQuimica: formula || null,
         descripcion: descripcion || null,
         unidadMedida: unidad,
+  existenciaMinima: Number(existenciaMinima),
       })
 
       setNombre('')
       setCas('')
-      setFormula('')
-      setDescripcion('')
+      setFórmula('')
+      setDescripción('')
+      setExistenciaMinima('0')
       setMensaje('Reactivo registrado correctamente.')
       await cargarDatos()
     } catch (e) {
@@ -367,7 +373,7 @@ export default function AlmacenQuimico({ token }: Props) {
           <form className="almacen-formulario" onSubmit={registrarReactivo}>
             <label>Nombre del reactivo<input required value={nombre} onChange={e => setNombre(e.target.value)} /></label>
             <label>Número CAS<input value={cas} onChange={e => setCas(e.target.value)} /></label>
-            <label>Fórmula química<input value={formula} onChange={e => setFormula(e.target.value)} /></label>
+            <label>Fórmula química<input value={formula} onChange={e => setFórmula(e.target.value)} /></label>
             <label>Unidad de medida
               <select value={unidad} onChange={e => setUnidad(e.target.value)}>
                 <option value="GRAMOS">Gramos</option>
@@ -377,19 +383,28 @@ export default function AlmacenQuimico({ token }: Props) {
                 <option value="UNIDADES">Unidades</option>
               </select>
             </label>
-            <label className="ancho-completo">Descripción<textarea value={descripcion} onChange={e => setDescripcion(e.target.value)} /></label>
+            <label>Existencia mínima
+              <input type="number" min="0" step="0.001" required value={existenciaMinima} onChange={e => setExistenciaMinima(e.target.value)} />
+            </label>
+            <label className="ancho-completo">Descripción<textarea value={descripcion} onChange={e => setDescripción(e.target.value)} /></label>
             <button type="submit">Registrar reactivo</button>
           </form>
 
           <div className="table-container">
             <table>
-              <thead><tr><th>Nombre</th><th>CAS</th><th>Fórmula</th><th>Unidad</th><th>Estado</th></tr></thead>
+              <thead><tr><th>Nombre</th><th>CAS</th><th>Fórmula</th><th>Unidad</th><th>Existencia total</th><th>Existencia mínima</th><th>Estado</th></tr></thead>
               <tbody>
                 {reactivos.map(r => (
                   <tr key={r.id}>
-                    <td>{r.nombre}</td><td>{r.numeroCas || '—'}</td>
-                    <td>{r.formulaQuimica || '—'}</td><td>{r.unidadMedida}</td>
-                    <td>{r.activo ? 'Activo' : 'Inactivo'}</td>
+                    <td>{r.nombre}</td><td>{r.numeroCas || '-'}</td>
+                    <td>{r.formulaQuimica || '-'}</td><td>{r.unidadMedida}</td>
+              <td>{Number(r.existenciaTotal).toFixed(3)}</td>
+              <td>{Number(r.existenciaMinima).toFixed(3)}</td>
+                    <td>
+                <span className={r.estado === 'BAJO' ? 'estado-stock-bajo' : 'estado-stock-normal'}>
+                  {r.estado === 'BAJO' ? 'Existencia baja' : 'Normal'}
+                </span>
+              </td>
                   </tr>
                 ))}
               </tbody>
@@ -425,7 +440,7 @@ export default function AlmacenQuimico({ token }: Props) {
                     <td>{l.codigo}</td><td>{l.reactivo?.nombre}</td>
                     <td>{Number(l.cantidadInicial).toFixed(3)}</td>
                     <td>{Number(l.existenciaActual).toFixed(3)} {l.reactivo?.unidadMedida}</td>
-                    <td>{l.fechaEntrada}</td><td>{l.fechaCaducidad || '—'}</td>
+                    <td>{l.fechaEntrada}</td><td>{l.fechaCaducidad || '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -463,8 +478,8 @@ export default function AlmacenQuimico({ token }: Props) {
                   setIdLote('')
                 }}
               >
-                <option value="FIFO">FIFO — Primero en entrar, primero en salir</option>
-                <option value="FEFO">FEFO — Primero en caducar, primero en salir</option>
+                <option value="FIFO">FIFO - Primero en entrar, primero en salir</option>
+                <option value="FEFO">FEFO - Primero en caducar, primero en salir</option>
               </select>
             </label>
 
@@ -476,22 +491,22 @@ export default function AlmacenQuimico({ token }: Props) {
               {consultandoRecomendacion ? 'Consultando...' : 'Recomendar lote'}
             </button>
 
-            {recomendacion && (
+            {recomendación && (
               <>
                 <div className="ancho-completo">
-                  <h3>Resultado de la recomendación: {recomendacion.metodo}</h3>
-                  <p>{recomendacion.mensaje}</p>
+                  <h3>Resultado de la recomendación: {recomendación.metodo}</h3>
+                  <p>{recomendación.mensaje}</p>
 
-                  {recomendacion.loteRecomendado && (
+                  {recomendación.loteRecomendado && (
                     <p>
-                      Lote recomendado: <strong>{recomendacion.loteRecomendado.codigo}</strong>
-                      {' — '}Existencia: {recomendacion.loteRecomendado.existenciaActual}
-                      {' '}{recomendacion.loteRecomendado.reactivo?.unidadMedida}
+                      Lote recomendado: <strong>{recomendación.loteRecomendado.codigo}</strong>
+                      {' - '}Existencia: {recomendación.loteRecomendado.existenciaActual}
+                      {' '}{recomendación.loteRecomendado.reactivo?.unidadMedida}
                     </p>
                   )}
                 </div>
 
-                {recomendacion.lotesDisponibles.length > 0 && (
+                {recomendación.lotesDisponibles.length > 0 && (
                   <label className="ancho-completo">Lote que se utilizará
                     <select
                       required
@@ -499,10 +514,10 @@ export default function AlmacenQuimico({ token }: Props) {
                       onChange={e => setIdLote(e.target.value)}
                     >
                       <option value="">Selecciona un lote disponible</option>
-                      {recomendacion.lotesDisponibles.map(l => (
+                      {recomendación.lotesDisponibles.map(l => (
                         <option key={l.id} value={l.id}>
-                          {l.codigo} — {l.existenciaActual} {l.reactivo?.unidadMedida}
-                          {' — Caducidad: '}{l.fechaCaducidad || 'Sin caducidad'}
+                          {l.codigo} - {l.existenciaActual} {l.reactivo?.unidadMedida}
+                          {' - Caducidad: '}{l.fechaCaducidad || 'Sin caducidad'}
                         </option>
                       ))}
                     </select>
@@ -512,8 +527,8 @@ export default function AlmacenQuimico({ token }: Props) {
                 {idLote && (
                   <p className="ancho-completo">
                     Existencia actual: {
-                      recomendacion.lotesDisponibles.find(l => l.id === idLote)?.existenciaActual
-                    } {recomendacion.lotesDisponibles.find(l => l.id === idLote)?.reactivo?.unidadMedida}
+                      recomendación.lotesDisponibles.find(l => l.id === idLote)?.existenciaActual
+                    } {recomendación.lotesDisponibles.find(l => l.id === idLote)?.reactivo?.unidadMedida}
                   </p>
                 )}
 
@@ -610,7 +625,7 @@ export default function AlmacenQuimico({ token }: Props) {
                   <td>{Number(m.cantidad).toFixed(3)}</td>
                   <td>{Number(m.existenciaAnterior).toFixed(3)}</td>
                   <td>{Number(m.existenciaNueva).toFixed(3)}</td>
-                  <td>{m.observaciones || '—'}</td>
+                  <td>{m.observaciones || '-'}</td>
                 </tr>
               ))}
             </tbody>
@@ -621,5 +636,10 @@ export default function AlmacenQuimico({ token }: Props) {
     </section>
   )
 }
+
+
+
+
+
 
 

@@ -1,6 +1,6 @@
 import { Injectable, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Reactivo } from './entities/reactivo.entity';
 
 @Injectable()
@@ -8,6 +8,7 @@ export class ReactivosService {
   constructor(
     @InjectRepository(Reactivo)
     private readonly repository: Repository<Reactivo>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async crear(datos: Partial<Reactivo>) {
@@ -17,7 +18,7 @@ export class ReactivosService {
       });
 
       if (existente) {
-        throw new ConflictException('El número CAS ya está registrado');
+        throw new ConflictException('Este reactivo ya se encuentra registrado. Para agregar mÃ¡s existencia, registra un nuevo lote.');
       }
     }
 
@@ -26,8 +27,36 @@ export class ReactivosService {
   }
 
   async listar() {
-    return this.repository.find({
-      order: { nombre: 'ASC' },
+    const resultados = await this.dataSource.query(`
+      SELECT
+        r."id_reactivo" AS "id",
+        r."nombre" AS "nombre",
+        r."numeroCas" AS "numeroCas",
+        r."formulaQuimica" AS "formulaQuimica",
+        r."descripcion" AS "descripcion",
+        r."unidadMedida" AS "unidadMedida",
+        r."activo" AS "activo",
+        r."fecha_registro" AS "fechaRegistro",
+        r."existenciaMinima" AS "existenciaMinima",
+        COALESCE(SUM(l."existenciaActual"), 0) AS "existenciaTotal"
+      FROM "reactivos" r
+      LEFT JOIN "lotes" l
+        ON l."id_reactivo" = r."id_reactivo"
+      GROUP BY r."id_reactivo"
+      ORDER BY r."nombre" ASC
+    `);
+
+    return resultados.map((reactivo) => {
+      const existenciaTotal = Number(reactivo.existenciaTotal);
+      const existenciaMinima = Number(reactivo.existenciaMinima);
+
+      return {
+        ...reactivo,
+        existenciaTotal,
+        existenciaMinima,
+        estado:
+          existenciaTotal <= existenciaMinima ? 'BAJO' : 'NORMAL',
+      };
     });
   }
 }

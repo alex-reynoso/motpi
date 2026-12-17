@@ -162,3 +162,23 @@
     grid-column: auto;
   }
 }
+
+.estado-stock-bajo {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #fff0f0;
+  color: #a32323;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.estado-stock-normal {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #e8f7ed;
+  color: #176b37;
+  font-weight: 700;
+  font-size: 12px;
+}
