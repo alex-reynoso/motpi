@@ -1,7 +1,9 @@
 
 import { useState, type FormEvent } from 'react'
 
-const API_LOGIN = 'http://localhost:3000/api/v1/auth/login'
+import { API_BASE } from '../config'
+
+const API_LOGIN = `${API_BASE}/auth/login`
 
 interface LoginProps {
   onLogin: (token: string, usuario: Usuario) => void

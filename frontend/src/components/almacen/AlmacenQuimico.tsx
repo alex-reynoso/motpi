@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState, type FormEvent } from 'react'
 import './AlmacenQuimico.css'
 
-const API = 'http://localhost:3000/api/v1'
+import { API_BASE as API } from '../../config'
 
 interface Reactivo {
   id: string

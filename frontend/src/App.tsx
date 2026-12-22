@@ -9,11 +9,12 @@ import {
 
 import './App.css'
 import Login, { type Usuario } from './auth/Login'
+import PortalAlumno from './alumno/PortalAlumno'
+import { API_BASE } from './config'
 import AlmacenQuimico from './components/almacen/AlmacenQuimico'
 
 // -------------------- API --------------------
 
-const API_BASE = 'http://localhost:3000/api/v1'
 const API_INVENTARIO = `${API_BASE}/inventario/recursos`
 const API_SOLICITUDES = `${API_BASE}/prestamos/solicitudes`
 const API_MIS_SOLICITUDES = `${API_BASE}/prestamos/mis-solicitudes`
@@ -324,7 +325,8 @@ function App() {
 
   const rol = usuarioSesion?.rol ?? ''
 
-  const esEstudiante = rol === 'ESTUDIANTE'
+  // ESTUDIANTE es el nombre anterior del rol ALUMNO.
+  const esEstudiante = rol === 'ALUMNO' || rol === 'ESTUDIANTE'
 
   const esAdministrador =
     rol === 'ADMINISTRADOR_SISTEMA'
@@ -560,22 +562,17 @@ function App() {
   // -------------------- CARGA INICIAL --------------------
 
   useEffect(() => {
-    if (!tokenSesion || !usuarioSesion) return
+    // El portal del alumno consulta sus propios datos.
+    if (!tokenSesion || !usuarioSesion || esEstudiante) return
 
     void cargarInventario()
     void cargarSolicitudes()
-
-    if (usuarioSesion.rol === 'ESTUDIANTE') {
-      void cargarMaterias()
-    } else {
-      setMaterias([])
-    }
   }, [
     tokenSesion,
     usuarioSesion,
+    esEstudiante,
     cargarInventario,
     cargarSolicitudes,
-    cargarMaterias,
   ])
 
   const alternarRecurso = (idRecurso: string) => {
@@ -755,6 +752,17 @@ function App() {
 
   if (!tokenSesion || !usuarioSesion) {
     return <Login onLogin={iniciarSesion} />
+  }
+
+  if (esEstudiante) {
+    return (
+      <PortalAlumno
+        token={tokenSesion}
+        usuario={usuarioSesion}
+        estilos={estilosInstitucionales}
+        onSalir={cerrarSesion}
+      />
+    )
   }
 
   // Nombre completo.

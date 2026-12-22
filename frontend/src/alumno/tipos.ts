@@ -1,0 +1,154 @@
+// Contratos de /api/v1/alumno. Las fechas llegan como texto ISO 8601.
+
+export interface Perfil {
+  id: string
+  nombre: string
+  apellido: string
+  correo: string
+  numeroRegistro: string | null
+  carrera: string | null
+  nivelCarrera: 'TECNOLOGO' | 'INGENIERO' | null
+  estado: string
+  condicionAcademica: string | null
+  biometriaRegistrada: boolean
+  docentes: { id: string; nombre: string; materias: string[] }[]
+}
+
+export interface Reglas {
+  horario: { inicio: string; fin: string; etiqueta: string } | null
+  anticipacionHoras: number
+  toleranciaMinutos: number
+  horasMaximasPrestamo: number
+}
+
+export interface Practica {
+  id: string
+  numero: number
+  nombre: string
+  materia: string
+  docentes: { id: string; nombre: string }[]
+}
+
+export type TipoArticulo = 'REACTIVO' | 'MATERIAL'
+
+export interface Articulo {
+  id: string
+  tipo: TipoArticulo
+  nombre: string
+  categoria: string
+  descripcion: string | null
+  unidad: string
+  consumible: boolean
+  disponible: number
+  disponibilidad: 'DISPONIBLE' | 'BAJO' | 'AGOTADO'
+  soloDocente: boolean
+  entregaInmediata: boolean
+  horasMaximasPrestamo: number | null
+  codigoQr: string
+  seguridad: {
+    numeroCas: string | null
+    formula: string | null
+    clasificacion: string | null
+    palabraAdvertencia: string | null
+    pictogramas: string[]
+    frasesH: string[]
+    medidas: string | null
+  } | null
+  lotes: {
+    metodo: 'FIFO' | 'FEFO'
+    disponibles: {
+      codigo: string
+      fechaCaducidad: string | null
+      disponible: number
+    }[]
+  } | null
+}
+
+export interface DatosPapeleta {
+  idPractica: string
+  idDocente: string
+  fechaEntrega: string
+  articulos: { tipo: TipoArticulo; id: string; cantidad: number }[]
+}
+
+export interface ResultadoEvaluacion {
+  decision: 'PERMITIDO' | 'DENEGADO'
+  justificacion: string
+  reglas: { codigo: string; cumple: boolean; mensaje: string }[]
+}
+
+export type EstadoPapeleta =
+  | 'PENDIENTE'
+  | 'AUTORIZADA'
+  | 'DENEGADA'
+  | 'EN_PREPARACION'
+  | 'ENTREGADA'
+  | 'DEVUELTA'
+  | 'CANCELADA'
+  | 'CANCELADA_TOLERANCIA'
+
+export interface RenglonPapeleta {
+  id: string
+  tipo: TipoArticulo
+  nombre: string
+  cantidad: number
+  unidad: string
+  consumible: boolean
+  fechaLimite: string | null
+  lotes: { codigo: string; fechaCaducidad: string | null; cantidad: number }[]
+  devolucion: {
+    condicion: 'BUENO' | 'SUCIO' | 'DANADO' | 'PERDIDO'
+    cantidadAfectada: number
+    observaciones: string | null
+  } | null
+}
+
+export interface Papeleta {
+  id: string
+  folio: string
+  estado: EstadoPapeleta
+  fechaSolicitud: string
+  fechaEntrega: string
+  fechaLimiteTolerancia: string
+  fechaEntregaReal: string | null
+  fechaCancelacion: string | null
+  motivoCancelacion: string | null
+  entregaInmediata: boolean
+  practica: { id: string; numero: number; nombre: string; materia: string }
+  docente: string
+  decision: { resultado: string; justificacion: string } | null
+  token: { jti: string; estado: 'ISSUED' | 'CONSUMED' | 'REVOKED' } | null
+  prestamo: {
+    id: string
+    estado: string
+    fechaEntrega: string
+    fechaLimite: string
+    fechaDevolucion: string | null
+    vencido: boolean
+  } | null
+  articulos: RenglonPapeleta[]
+}
+
+export interface DatosComprobante {
+  papeleta: Papeleta
+  alumno: {
+    nombre: string
+    numeroRegistro: string | null
+    carrera: string | null
+  }
+  /** Nulo cuando el token ya se usó o se revocó. */
+  jwt: string | null
+  fechaEmision: string
+}
+
+export interface Adeudo {
+  id: string
+  tipo: 'RETRASO' | 'LIMPIEZA' | 'DANO' | 'PERDIDA'
+  folio: string
+  material: string
+  cantidad: number | null
+  descripcion: string
+  estado: 'PENDIENTE' | 'LIQUIDADO'
+  fechaCreacion: string
+  fechaLiquidacion: string | null
+}
