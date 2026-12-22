@@ -5,7 +5,9 @@
   BadRequestException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { fechaLocal } from '../common/fechas';
 import { Lote } from './entities/lote.entity';
+import { MetodoAsignacion, ordenarLotes } from './orden-lotes';
 import { Reactivo } from '../reactivos/entities/reactivo.entity';
 import { Movimiento } from '../movimientos/entities/movimiento.entity';
 
@@ -102,63 +104,17 @@ export class LotesService {
       );
     }
 
-    const hoy = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Mexico_City',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-
     const lotes = await this.dataSource.getRepository(Lote).find({
       where: {
         reactivo: { id: idReactivo },
       },
     });
 
-    const disponibles = lotes.filter((lote) => {
-      const existencia = Number(lote.existenciaActual);
-
-      if (existencia <= 0) return false;
-
-      if (lote.fechaCaducidad && lote.fechaCaducidad < hoy) {
-        return false;
-      }
-
-      return true;
-    });
-
-    disponibles.sort((a, b) => {
-      if (metodo === 'FIFO') {
-        const diferenciaFecha =
-          a.fechaEntrada.localeCompare(b.fechaEntrada);
-
-        if (diferenciaFecha !== 0) return diferenciaFecha;
-
-        const diferenciaRegistro =
-          new Date(a.fechaRegistro).getTime() -
-          new Date(b.fechaRegistro).getTime();
-
-        if (diferenciaRegistro !== 0) return diferenciaRegistro;
-
-        return a.id.localeCompare(b.id);
-      }
-
-      if (!a.fechaCaducidad) return 1;
-      if (!b.fechaCaducidad) return -1;
-
-      const diferenciaCaducidad =
-        a.fechaCaducidad.localeCompare(b.fechaCaducidad);
-
-      if (diferenciaCaducidad !== 0) return diferenciaCaducidad;
-
-      const diferenciaEntrada =
-        a.fechaEntrada.localeCompare(b.fechaEntrada);
-
-      if (diferenciaEntrada !== 0) return diferenciaEntrada;
-
-      return new Date(a.fechaRegistro).getTime() -
-        new Date(b.fechaRegistro).getTime();
-    });
+    const disponibles = ordenarLotes(
+      lotes,
+      metodo as MetodoAsignacion,
+      fechaLocal(new Date()),
+    );
 
     return {
       metodo,

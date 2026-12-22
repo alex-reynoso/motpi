@@ -2,11 +2,20 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { MaterialesModule } from '../materiales/materiales.module';
+import { MotpiEngineModule } from '../motpi-engine/motpi-engine.module';
+import { AlumnoController } from './alumno.controller';
+import { AlumnoService } from './alumno.service';
+import { CatalogoService } from './catalogo.service';
 import { Adeudo } from './entities/adeudo.entity';
 import { AsignacionLote } from './entities/asignacion-lote.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
 import { DevolucionDetalle } from './entities/devolucion-detalle.entity';
 import { VerificacionBiometrica } from './entities/verificacion-biometrica.entity';
+import { LectorHuella, LectorHuellaSimulado } from './lector-huella';
+import { OperacionPapeletasController } from './operacion.controller';
+import { OperacionPapeletasService } from './operacion.service';
+import { PapeletasService } from './papeletas.service';
+import { ToleranciaService } from './tolerancia.service';
 
 @Module({
   imports: [
@@ -18,6 +27,17 @@ import { VerificacionBiometrica } from './entities/verificacion-biometrica.entit
       VerificacionBiometrica,
     ]),
     MaterialesModule,
+    MotpiEngineModule,
+  ],
+  controllers: [AlumnoController, OperacionPapeletasController],
+  providers: [
+    AlumnoService,
+    CatalogoService,
+    OperacionPapeletasService,
+    PapeletasService,
+    ToleranciaService,
+    // Sustituir aquí al conectar un lector físico.
+    { provide: LectorHuella, useClass: LectorHuellaSimulado },
   ],
   exports: [TypeOrmModule],
 })

@@ -3,9 +3,7 @@ import type { Decision } from '../engine.service';
 export type NivelCarrera = 'TECNOLOGO' | 'INGENIERO';
 
 export type AccionPapeleta =
-  | 'SOLICITAR_PAPELETA'
-  | 'MODIFICAR_PAPELETA'
-  | 'RECIBIR_PAPELETA';
+  'SOLICITAR_PAPELETA' | 'MODIFICAR_PAPELETA' | 'RECIBIR_PAPELETA';
 
 /** Quién pide. */
 export interface SujetoPapeleta {

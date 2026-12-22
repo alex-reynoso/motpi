@@ -27,5 +27,10 @@ module.exports = {
       },
     ],
   },
+  moduleNameMapper: {
+    // Los import() exigen la extensión .js; las fuentes son .ts.
+    '^\\.\\./src/(.*)\\.js$': `${__dirname}/src/$1`,
+    'typeorm-compat(\\.js)?$': `${__dirname}/test/typeorm-compat.stub.js`,
+  },
   transformIgnorePatterns: ['/node_modules/(?!(@nestjs|typeorm|uuid)/)'],
 };

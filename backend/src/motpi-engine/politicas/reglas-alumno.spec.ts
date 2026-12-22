@@ -4,7 +4,9 @@ import type { ArticuloPapeleta, EvaluacionPapeleta } from './tipos';
 /** Hora de Ciudad de México (UTC-6, sin horario de verano). */
 const mx = (fechaHora: string) => new Date(`${fechaHora}:00-06:00`);
 
-const articulo = (cambios: Partial<ArticuloPapeleta> = {}): ArticuloPapeleta => ({
+const articulo = (
+  cambios: Partial<ArticuloPapeleta> = {},
+): ArticuloPapeleta => ({
   id: 'a1',
   tipo: 'MATERIAL',
   nombre: 'Vaso de precipitados',
@@ -61,7 +63,9 @@ describe('Políticas de papeletas de alumno', () => {
   });
 
   it('acepta el rol histórico ESTUDIANTE como alumno', () => {
-    expect(evaluar({ sujeto: { rol: 'ESTUDIANTE' } }).decision).toBe('PERMITIDO');
+    expect(evaluar({ sujeto: { rol: 'ESTUDIANTE' } }).decision).toBe(
+      'PERMITIDO',
+    );
   });
 
   describe('horario por carrera', () => {
@@ -134,9 +138,9 @@ describe('Políticas de papeletas de alumno', () => {
   });
 
   it('bloquea material exclusivo para docentes', () => {
-    expect(incumplidas({ recursos: [articulo({ soloDocente: true })] })).toEqual([
-      'EXCLUSIVO_DOCENTE',
-    ]);
+    expect(
+      incumplidas({ recursos: [articulo({ soloDocente: true })] }),
+    ).toEqual(['EXCLUSIVO_DOCENTE']);
   });
 
   it('rechaza por existencias insuficientes e indica cuánto hay', () => {
@@ -153,9 +157,9 @@ describe('Políticas de papeletas de alumno', () => {
     expect(incumplidas({ contexto: { docenteRelacionado: false } })).toEqual([
       'PRACTICA_Y_DOCENTE',
     ]);
-    expect(incumplidas({ sujeto: { condicionAcademica: 'IRREGULAR' } })).toEqual([
-      'CONDICION_ACADEMICA',
-    ]);
+    expect(
+      incumplidas({ sujeto: { condicionAcademica: 'IRREGULAR' } }),
+    ).toEqual(['CONDICION_ACADEMICA']);
   });
 
   it('reporta todos los motivos a la vez', () => {

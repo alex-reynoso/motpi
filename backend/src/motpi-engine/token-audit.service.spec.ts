@@ -22,8 +22,14 @@ function crearServicio(tipo: 'EQUIPO' | 'PAPELETA') {
   const builder = {
     update: () => builder,
     set: () => builder,
-    where: (_sql: string, p: object) => (Object.assign(condiciones, p), builder),
-    andWhere: (_sql: string, p: object) => (Object.assign(condiciones, p), builder),
+    where: (_sql: string, p: object) => (
+      Object.assign(condiciones, p),
+      builder
+    ),
+    andWhere: (_sql: string, p: object) => (
+      Object.assign(condiciones, p),
+      builder
+    ),
     returning: () => builder,
     execute: () => {
       if (fila.jti !== condiciones.jti || fila.estado !== condiciones.estado) {
@@ -32,7 +38,9 @@ function crearServicio(tipo: 'EQUIPO' | 'PAPELETA') {
       fila.estado = 'CONSUMED';
       return Promise.resolve({
         affected: 1,
-        raw: [{ jti: fila.jti, estado: fila.estado, fecha_consumo: new Date() }],
+        raw: [
+          { jti: fila.jti, estado: fila.estado, fecha_consumo: new Date() },
+        ],
       });
     },
   };
