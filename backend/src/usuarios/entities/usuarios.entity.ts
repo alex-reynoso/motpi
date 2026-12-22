@@ -58,6 +58,22 @@ export class Usuario {
   })
   condicion_academica: string | null;
 
+  /** Determina el horario de papeletas que aplica MOTPI al alumno. */
+  @Column({
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+    name: 'nivel_carrera',
+  })
+  nivel_carrera: 'TECNOLOGO' | 'INGENIERO' | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  carrera: string | null;
+
+  /** Indica si hay huella enrolada en el lector; la huella no se guarda aquí. */
+  @Column({ type: 'boolean', default: false })
+  biometria_registrada: boolean;
+
   @CreateDateColumn({ name: 'fecha_registro' })
   fecha_registro: Date;
 

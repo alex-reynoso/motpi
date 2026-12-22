@@ -14,6 +14,7 @@ import { ReactivosModule } from './reactivos/reactivos.module';
 import { LotesModule } from './lotes/lotes.module';
 import { PesajesModule } from './pesajes/pesajes.module';
 import { MovimientosModule } from './movimientos/movimientos.module';
+import { PapeletasModule } from './papeletas/papeletas.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { MovimientosModule } from './movimientos/movimientos.module';
     LotesModule,
     PesajesModule,
     MovimientosModule,
+    PapeletasModule,
   ],
 
   controllers: [],

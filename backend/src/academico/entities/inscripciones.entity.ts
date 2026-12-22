@@ -30,6 +30,11 @@ export class Inscripcion {
   @JoinColumn({ name: 'id_materia' })
   materia: Materia;
 
+  /** Docente que imparte la materia al alumno en este periodo. */
+  @ManyToOne(() => Usuario, { nullable: true })
+  @JoinColumn({ name: 'id_docente' })
+  docente: Usuario | null;
+
   @Column({ type: 'varchar', length: 30 })
   periodo: string;
 
