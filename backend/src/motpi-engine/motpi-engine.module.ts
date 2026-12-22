@@ -5,14 +5,16 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
 import { EngineController } from './engine.controller';
+import { AuditoriaService } from './auditoria.service';
 import { EngineService } from './engine.service';
 import { TokenAuditService } from './token-audit.service';
 
+import { AuditoriaMotpi } from './entities/auditoria-motpi.entity';
 import { TokenAutorizacion } from '../prestamos/entities/token-autorizacion.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TokenAutorizacion]),
+    TypeOrmModule.forFeature([TokenAutorizacion, AuditoriaMotpi]),
 
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -28,10 +30,12 @@ import { TokenAutorizacion } from '../prestamos/entities/token-autorizacion.enti
   ],
   controllers: [EngineController],
   providers: [
+    AuditoriaService,
     EngineService,
     TokenAuditService,
   ],
   exports: [
+    AuditoriaService,
     EngineService,
     TokenAuditService,
     JwtModule,

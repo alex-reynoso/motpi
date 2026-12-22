@@ -9,6 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 
 import { ROLES_KEY } from '../decorators/roles.decorator';
+import { normalizarRol } from '../roles';
 import { SessionRequest } from './jwt-auth.guard';
 
 @Injectable()
@@ -46,7 +47,9 @@ export class RolesGuard implements CanActivate {
       );
     }
 
-    if (!rolesPermitidos.includes(usuario.rol)) {
+    const permitidos = rolesPermitidos.map(normalizarRol);
+
+    if (!permitidos.includes(normalizarRol(usuario.rol))) {
       throw new ForbiddenException(
         'No tienes permisos para realizar esta operación.',
       );

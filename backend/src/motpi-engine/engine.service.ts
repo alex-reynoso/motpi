@@ -7,6 +7,12 @@ import {
   TipoRecurso,
 } from './dto/evaluate-access.dto';
 
+import { REGLAS_ALUMNO } from './politicas/reglas-alumno';
+import type {
+  EvaluacionPapeleta,
+  ResultadoPapeleta,
+} from './politicas/tipos';
+
 export type Decision = 'PERMITIDO' | 'DENEGADO';
 
 export interface EvaluationResult {
@@ -176,6 +182,40 @@ export class EngineService {
       justificacion:
         'Todos los equipos cumplen las políticas institucionales de autorización.',
       resultados,
+    };
+  }
+
+  /**
+   * Evalúa una papeleta de alumno contra las reglas que aplican a la acción.
+   *
+   * No se detiene en la primera falla: el alumno recibe todos los motivos en
+   * una sola respuesta y puede corregir la papeleta completa.
+   */
+  evaluarPapeleta(evaluacion: EvaluacionPapeleta): ResultadoPapeleta {
+    const reglas = REGLAS_ALUMNO.filter((regla) =>
+      regla.acciones.includes(evaluacion.accion),
+    ).map((regla) => ({
+      codigo: regla.codigo,
+      ...regla.evaluar(evaluacion),
+    }));
+
+    // Denegar por defecto: una acción sin reglas nunca debe autorizarse.
+    if (reglas.length === 0) {
+      return {
+        decision: 'DENEGADO',
+        justificacion: 'No existe una política que autorice esta acción.',
+        reglas,
+      };
+    }
+
+    const incumplidas = reglas.filter((regla) => !regla.cumple);
+
+    return {
+      decision: incumplidas.length === 0 ? 'PERMITIDO' : 'DENEGADO',
+      justificacion: (incumplidas.length === 0 ? reglas : incumplidas)
+        .map((regla) => regla.mensaje)
+        .join(' '),
+      reglas,
     };
   }
 

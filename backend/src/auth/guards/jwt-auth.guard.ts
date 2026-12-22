@@ -16,6 +16,7 @@ export interface SessionPayload {
   correo: string;
   rol: string;
   tipo: 'SESION';
+  jti?: string;
 }
 
 export interface SessionRequest {

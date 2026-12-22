@@ -17,6 +17,8 @@ import { SolicitudPrestamo } from './entities/solicitud-prestamo.entity';
 import { DetalleSolicitud } from './entities/detalle-solicitud.entity';
 import { DecisionMotpi } from './entities/decision-motpi.entity';
 
+import { esAlumno } from '../auth/roles';
+import { AuditoriaService } from '../motpi-engine/auditoria.service';
 import { EngineService } from '../motpi-engine/engine.service';
 import { TokenAuditService } from '../motpi-engine/token-audit.service';
 
@@ -33,6 +35,7 @@ export class PrestamosService {
     private readonly dataSource: DataSource,
     private readonly engineService: EngineService,
     private readonly tokenAuditService: TokenAuditService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   // 1. Crear y evaluar una solicitud de préstamo.
@@ -59,7 +62,7 @@ export class PrestamosService {
       );
     }
 
-    if (usuario.rol.nombre !== 'ESTUDIANTE') {
+    if (!esAlumno(usuario.rol.nombre)) {
       throw new BadRequestException(
         'Solo los estudiantes pueden solicitar préstamos.',
       );
@@ -260,6 +263,22 @@ export class PrestamosService {
         justificacion: resultado.justificacion,
       });
 
+      await this.auditoria.registrar(
+        {
+          origen: 'PRESTAMO_EQUIPO',
+          idUsuario: usuario.id_usuario,
+          idSolicitud: solicitud.id_solicitud,
+          evaluacion: {
+            sujeto: datosEvaluacion.sujeto,
+            accion: datosEvaluacion.accion,
+            recurso: datosEvaluacion.recursos,
+            contexto: datosEvaluacion.contexto,
+          },
+          resultado,
+        },
+        manager,
+      );
+
       // 12. Actualizar estado de solicitud.
       let jti: string | null = null;
       let tokenJwt: string | null = null;
@@ -339,13 +358,13 @@ export class PrestamosService {
       this.dataSource.getRepository(SolicitudPrestamo);
 
     const solicitudes = await solicitudRepository.find({
-      where: idUsuario
-        ? {
-            usuario: {
-              id_usuario: idUsuario,
-            },
-          }
-        : {},
+      // Las papeletas tienen sus propios endpoints (módulo papeletas).
+      where: {
+        tipo: 'EQUIPO',
+        ...(idUsuario
+          ? { usuario: { id_usuario: idUsuario } }
+          : {}),
+      },
       relations: {
         usuario: true,
       },

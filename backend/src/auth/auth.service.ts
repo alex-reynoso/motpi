@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 
 import { JwtService } from '@nestjs/jwt';
 import { compare } from 'bcryptjs';
+import { randomUUID } from 'crypto';
 
 import { Usuario } from '../usuarios/entities/usuarios.entity';
 import { LoginDto } from './dto/login.dto';
@@ -58,6 +59,8 @@ export class AuthService {
       correo: usuario.correo,
       rol: usuario.rol.nombre,
       tipo: 'SESION',
+      // Identifica la sesión; permitirá revocarla individualmente.
+      jti: randomUUID(),
     };
 
     const accessToken = await this.jwtService.signAsync(
