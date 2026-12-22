@@ -16,7 +16,7 @@ export default function MisSolicitudes({
   onComprobante,
 }: {
   papeletas: Consulta<Papeleta[]>
-  onComprobante?: (id: string) => void
+  onComprobante: (id: string) => void
 }) {
   const [estado, setEstado] = useState<EstadoPapeleta | ''>('')
 
@@ -92,7 +92,7 @@ export default function MisSolicitudes({
                       )}
                     </dl>
                   </details>
-                  {p.token && onComprobante && (
+                  {p.token && (
                     <button
                       type="button"
                       className="al-boton principal"

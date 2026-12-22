@@ -4,16 +4,19 @@ import type { Usuario } from '../auth/Login'
 import { crearApiAlumno } from './api'
 import './alumno.css'
 import { useConsulta, useRuta } from './hooks'
+import Comprobante from './componentes/Comprobante'
 import Catalogo from './vistas/Catalogo'
 import Inicio from './vistas/Inicio'
 import MisSolicitudes from './vistas/MisSolicitudes'
 import NuevaPapeleta from './vistas/NuevaPapeleta'
+import PrestamosAdeudos from './vistas/PrestamosAdeudos'
 
 const MENU = [
   { ruta: 'inicio', texto: 'Inicio', icono: '▦' },
   { ruta: 'catalogo', texto: 'Catálogo de reactivos y materiales', icono: '⚗' },
   { ruta: 'nueva', texto: 'Nueva papeleta', icono: '✎' },
   { ruta: 'solicitudes', texto: 'Mis solicitudes', icono: '▤' },
+  { ruta: 'prestamos', texto: 'Préstamos y adeudos', icono: '⇄' },
 ] as const
 const RUTAS = MENU.map((m) => m.ruta)
 
@@ -41,6 +44,8 @@ export default function PortalAlumno({ token, usuario, estilos, onSalir }: Props
 
   /** Papeleta en captura: id del artículo → cantidad tal como se escribió. */
   const [seleccion, setSeleccion] = useState<Record<string, string>>({})
+
+  const [comprobante, setComprobante] = useState<string | null>(null)
 
   const alternar = (id: string) =>
     setSeleccion((actual) => {
@@ -114,10 +119,20 @@ export default function PortalAlumno({ token, usuario, estilos, onSalir }: Props
             seleccion={seleccion}
             onSeleccion={setSeleccion}
             onEnviada={recargar}
+            onComprobante={setComprobante}
           />
         )}
-        {ruta === 'solicitudes' && <MisSolicitudes papeletas={papeletas} />}
+        {ruta === 'solicitudes' && (
+          <MisSolicitudes papeletas={papeletas} onComprobante={setComprobante} />
+        )}
+        {ruta === 'prestamos' && (
+          <PrestamosAdeudos papeletas={papeletas} adeudos={adeudos} />
+        )}
       </main>
+
+      {comprobante && (
+        <Comprobante api={api} id={comprobante} onCerrar={() => setComprobante(null)} />
+      )}
     </div>
   )
 }

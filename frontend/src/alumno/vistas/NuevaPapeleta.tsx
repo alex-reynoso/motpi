@@ -26,7 +26,7 @@ interface Props {
   seleccion: Record<string, string>
   onSeleccion: (seleccion: Record<string, string>) => void
   onEnviada: () => void
-  onComprobante?: (id: string) => void
+  onComprobante: (id: string) => void
 }
 
 /** Pausa tras el último cambio antes de consultar al motor. */
@@ -155,7 +155,7 @@ export default function NuevaPapeleta({
           </p>
         )}
         <div className="al-acciones">
-          {autorizada && onComprobante && (
+          {autorizada && (
             <button
               type="button"
               className="al-boton principal"
