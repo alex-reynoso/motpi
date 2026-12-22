@@ -1,98 +1,130 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Backend de MOTPI
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API en NestJS 11 y TypeORM sobre PostgreSQL. Para levantarla, consulta el [README principal](../README.md#levantar-el-entorno).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Comandos
 
-## Description
+| Comando | Uso |
+|---|---|
+| `npm run start:dev` | Servidor con recarga |
+| `npm run build` | Compilar a `dist` |
+| `npm run migration:run` / `:show` / `:revert` | Migraciones |
+| `npm run seed` | Datos de demostración; se puede repetir |
+| `npm test` | Pruebas unitarias, sin base de datos |
+| `npm run test:e2e` | Pruebas con PostgreSQL real |
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+`test:e2e` **borra y recrea** la base `DB_DATABASE_TEST` (por defecto `motpi_test`). Rechaza nombres que no terminen en `_test`.
 
-## Project setup
+## Variables de entorno
 
-```bash
-$ npm install
+| Variable | Uso |
+|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` | Conexión |
+| `AUTH_JWT_SECRET` | Firma de la sesión |
+| `JWT_SECRET`, `JWT_ISSUER` | Firma y emisor del token de autorización |
+| `SEED_DEMO_PASSWORD` | Contraseña de las cuentas demo (opcional) |
+| `DB_DATABASE_TEST` | Base de `test:e2e` (opcional) |
+| `MOTPI_ALLOW_TEST_CLOCK`, `MOTPI_TEST_HOUR` | Reloj de prueba; solo afecta al préstamo de equipos |
+
+## Módulos
+
+| Módulo | Responsabilidad |
+|---|---|
+| `auth` | Login, guards y roles |
+| `academico` | Materias, inscripciones (con docente) y prácticas |
+| `motpi-engine` | Reglas, tokens `jti` y auditoría |
+| `papeletas` | Alumno: catálogo, papeletas, comprobante y adeudos. Almacén: entrega y devolución |
+| `materiales` | Material por cantidad |
+| `reactivos`, `lotes`, `pesajes`, `movimientos` | Almacén químico |
+| `inventario`, `prestamos` | Equipo único con número de serie (flujo anterior) |
+
+## Endpoints del alumno
+
+Prefijo `/api/v1/alumno`. Requieren rol `ALUMNO` y solo dan acceso a datos propios.
+
+| Método y ruta | Función |
+|---|---|
+| `GET /perfil` | Perfil, docentes y reglas vigentes |
+| `GET /practicas` | Prácticas de sus materias |
+| `GET /catalogo` | Artículos con disponibilidad, seguridad y lotes |
+| `GET /catalogo/qr/:codigo` | Artículo por código QR |
+| `POST /papeletas/validar` | Evalúa sin guardar la papeleta; sí audita |
+| `POST /papeletas` | Evalúa y registra; responde 201 aunque se deniegue |
+| `GET /papeletas`, `GET /papeletas/:id` | Seguimiento |
+| `PATCH /papeletas/:id` | Siempre 422: la papeleta es inmutable |
+| `GET /papeletas/:id/comprobante` | Datos del ticket y JWT de entrega |
+| `GET /adeudos` | Adeudos y retrasos |
+
+Cuerpo de `validar` y de `POST /papeletas`:
+
+```json
+{
+  "idPractica": "uuid",
+  "idDocente": "uuid",
+  "fechaEntrega": "2026-03-04T16:00:00Z",
+  "articulos": [{ "tipo": "REACTIVO", "id": "uuid", "cantidad": 50 }]
+}
 ```
 
-## Compile and run the project
+## Endpoints del almacén
 
-```bash
-# development
-$ npm run start
+Prefijo `/api/v1/almacen`. Requieren `ENCARGADO_LABORATORIO` o `ADMINISTRADOR_SISTEMA`. Son el contrato para la interfaz del encargado.
 
-# watch mode
-$ npm run start:dev
+| Método y ruta | Función |
+|---|---|
+| `POST /papeletas/:id/preparar` | Pasa a charola de preparación |
+| `POST /papeletas/entregar` | `{ token }`: verifica huella, consume el `jti` y descuenta existencias |
+| `POST /papeletas/:id/devolver` | Condición de cada material; genera adeudos |
+| `POST /adeudos/:id/liquidar` | Cierra el adeudo y regresa el material a disponible |
 
-# production mode
-$ npm run start:prod
+## Reglas del motor
+
+Están en `src/motpi-engine/politicas/reglas-alumno.ts`. Se evalúan todas, para que el alumno vea todos los motivos a la vez.
+
+| Código | Regla |
+|---|---|
+| `ROL_ALUMNO` | Solo alumnos envían papeletas |
+| `CONDICION_ACADEMICA` | Debe ser `REGULAR` (heredada del préstamo de equipos) |
+| `PRACTICA_Y_DOCENTE` | Práctica y docente corresponden a la inscripción |
+| `HORARIO_CARRERA` | Tecnólogo 07:30–14:30; Ingeniero 15:00–20:00 |
+| `ANTICIPACION_24H` | 24 h, salvo que todo sea de entrega inmediata |
+| `NO_DUPLICIDAD` | Una papeleta por alumno y práctica |
+| `EXCLUSIVO_DOCENTE` | Bloquea material exclusivo |
+| `DISPONIBILIDAD` | Existencias suficientes de todo lo pedido |
+| `PAPELETA_INMUTABLE` | Sin cambios después del envío |
+| `ESTADO_ENTREGABLE`, `TOLERANCIA_15_MIN`, `IDENTIDAD_VERIFICADA` | Al entregar |
+
+**Interpretaciones por confirmar con la institución**
+
+- El horario se aplica a la **hora de entrega programada**, no a la hora en que se envía el formulario.
+- Una papeleta denegada o cancelada puede volver a solicitarse; una ya devuelta, no.
+- Tener adeudos genera una alerta, pero **no bloquea** nuevas papeletas.
+- La decisión `PERMITIDO` autoriza directamente. `PENDIENTE` está reservado para un futuro visto bueno del docente.
+
+**Agregar una regla:** añade un objeto `ReglaPapeleta` a `REGLAS_ALUMNO` y su prueba en `reglas-alumno.spec.ts`. Debe ser una función pura.
+
+## Estados
+
+```
+PERMITIDO → AUTORIZADA → EN_PREPARACION → ENTREGADA → DEVUELTA
+                 └──────────────┴→ CANCELADA_TOLERANCIA
+DENEGADO  → DENEGADA
 ```
 
-## Run tests
+Una papeleta con solo consumibles termina en `ENTREGADA`.
 
-```bash
-# unit tests
-$ npm run test
+## Garantías de consistencia
 
-# e2e tests
-$ npm run test:e2e
+- **Consumo único:** `UPDATE ... WHERE jti = … AND estado = 'ISSUED'` dentro de la transacción de entrega. El JWT vence con la tolerancia. El endpoint público `motpi/consume-token` no acepta papeletas.
+- **Existencias:** al autorizar se aparta; el lote físico se descuenta al entregar, para no contradecir a la báscula.
+- **Duplicidad:** se bloquea la fila del alumno al evaluar, con un índice único como respaldo.
+- **Inmutabilidad:** un trigger rechaza cambios en `detalle_papeleta`.
+- **Auditoría:** `auditoria_motpi` guarda entradas, reglas y decisión de cada evaluación, aunque no genere solicitud.
+- **Huella:** se guarda el resultado, nunca la huella. `LectorHuellaSimulado` **no comprueba identidad**; sus registros llevan `simulada = true`.
 
-# test coverage
-$ npm run test:cov
-```
+## Pendiente
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- Reemplazar el lector simulado (`LectorHuella` en `papeletas.module.ts`).
+- DTO validados en `POST /reactivos` y `POST /lotes`, que hoy aceptan `any`.
+- Corregir los errores de lint de los módulos anteriores.
+- Cotejar las fichas GHS del seed con las hojas de seguridad del proveedor.

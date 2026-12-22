@@ -1,0 +1,72 @@
+# MOTPI — Motor de Políticas Institucionales
+
+Autoriza el uso de recursos según quién los pide, qué pide, para qué y en qué circunstancias. Esta versión se aplica al almacén de química y laboratorio.
+
+La fase actual (`dev/alumnos`) cubre el rol **Alumno** de extremo a extremo.
+
+## Arquitectura en 5 capas
+
+| Capa | Tecnología | Ubicación |
+|---|---|---|
+| 1. Vista | Vite + React + TypeScript | `frontend/src` |
+| 2. Controladores | NestJS | `backend/src/**/*.controller.ts` |
+| 3. Servicios | NestJS | `backend/src/**/*.service.ts` |
+| 4. Motor de políticas | TypeScript puro + auditoría y tokens | `backend/src/motpi-engine` |
+| 5. Persistencia | PostgreSQL 17 en Docker | `backend/src/migrations`, `docker-compose.yml` |
+
+El motor recibe `Sujeto + Recurso + Acción + Contexto` y devuelve una decisión con su justificación. No consulta la base de datos: los servicios reúnen los datos, y por eso cada regla se prueba de forma aislada.
+
+## Levantar el entorno
+
+Requisitos: Node.js 22 o posterior y Docker.
+
+```bash
+# 1. Base de datos
+docker compose up -d
+
+# 2. Backend (http://localhost:3000)
+cd backend
+npm install
+cp .env.example .env      # solo la primera vez; completa contraseña y secretos
+npm run migration:run
+npm run seed              # datos de demostración, opcional
+npm run start:dev
+
+# 3. Frontend (http://localhost:5173), en otra terminal
+cd frontend
+npm install
+npm run dev
+```
+
+`DB_PASSWORD` debe coincidir con `POSTGRES_PASSWORD` de `docker-compose.yml`. Para generar cada secreto: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+
+Cuentas del seed: `tecnologo@motpi.test`, `ingeniero@motpi.test`, `docente1@motpi.test`, `docente2@motpi.test` y `encargado@motpi.test`. La contraseña es `SEED_DEMO_PASSWORD` o, si se deja vacía, la definida en `backend/src/seeds/seed-alumnos.ts`.
+
+## Qué está desarrollado
+
+- **Acceso:** sesión JWT con `jti`, permisos por rol, perfil con número de registro, carrera, docentes y condición académica.
+- **Catálogo:** reactivos y materiales, alertas de existencias, búsqueda por código QR, ficha GHS y lotes en orden FEFO o FIFO.
+- **Papeleta digital:** evaluación mientras se captura, con el resultado de cada regla.
+- **Políticas:** horario por carrera, 24 h de anticipación, no duplicidad, exclusivos de docente, disponibilidad, inmutabilidad y tolerancia de 15 min.
+- **Trazabilidad:** auditoría de cada evaluación y token de un solo uso.
+- **Seguimiento:** estados, comprobante de 80 mm con QR, préstamos, devoluciones y adeudos.
+- **Almacén:** reactivos, lotes, pesajes y movimientos (fase anterior). Preparar, entregar, devolver y liquidar papeletas funciona por API, aún sin pantalla.
+
+## Qué falta
+
+> Los **47 requerimientos globales** no están en el repositorio, así que esta lista parte del alcance de la fase y no de su numeración. Al agregar ese documento, conviene sustituirla por una matriz requerimiento → estado.
+
+| Área | Pendiente |
+|---|---|
+| Docente | Panel, papeletas propias, uso de material exclusivo, visto bueno de prácticas |
+| Encargado | Pantallas para charola, entrega, devolución y adeudos |
+| Director / Administrador | Reportes, usuarios, políticas editables, consulta de auditoría |
+| Hardware | Báscula, lector de huella (hoy simulado) e impresora de tickets directa |
+| Alumno | Cancelar una papeleta, lectura de QR con cámara, notificaciones |
+| Seguridad | Cierre de sesión en servidor usando el `jti` de sesión, límite de intentos de acceso |
+
+## Más documentación
+
+- [backend/README.md](backend/README.md): módulos, endpoints y reglas.
+- [frontend/README.md](frontend/README.md): vistas y componentes.
+- [CLAUDE.md](CLAUDE.md): memoria operativa para agentes de IA.
