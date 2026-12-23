@@ -20,6 +20,8 @@ API en NestJS 11 y TypeORM sobre PostgreSQL. Para levantarla, consulta el [READM
 | Variable | Uso |
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` | Conexión |
+| `DB_SYNCHRONIZE` | Sincroniza tablas con entidades al arrancar; solo `false` lo apaga |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Las lee Docker; se derivan de las `DB_*` |
 | `AUTH_JWT_SECRET` | Firma de la sesión |
 | `JWT_SECRET`, `JWT_ISSUER` | Firma y emisor del token de autorización |
 | `SEED_DEMO_PASSWORD` | Contraseña de las cuentas demo (opcional) |

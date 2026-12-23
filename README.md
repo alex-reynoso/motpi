@@ -20,27 +20,31 @@ El motor recibe `Sujeto + Recurso + Acción + Contexto` y devuelve una decisión
 
 Requisitos: Node.js 22 o posterior y Docker.
 
+La primera vez, copia las plantillas y reemplaza sus valores de ejemplo:
+
+| Copia | A | Contiene |
+|---|---|---|
+| `backend/.env.template` | `backend/.env` | Base de datos, secretos JWT y contraseña demo |
+| `frontend/.env.template` | `frontend/.env` | URL de la API |
+
+`docker-compose.yml` lee `backend/.env`, así que las credenciales de la base se escriben una sola vez. Los `.env` no se suben al repositorio.
+
 ```bash
-# 1. Base de datos
-docker compose up -d
+docker compose up -d                              # PostgreSQL
 
-# 2. Backend (http://localhost:3000)
-cd backend
-npm install
-cp .env.example .env      # solo la primera vez; completa contraseña y secretos
-npm run migration:run
-npm run seed              # datos de demostración, opcional
-npm run start:dev
-
-# 3. Frontend (http://localhost:5173), en otra terminal
-cd frontend
-npm install
-npm run dev
+cd backend && npm install && npm run start:dev    # http://localhost:3000; crea las tablas
+cd backend && npm run seed                        # en otra terminal: datos demo, opcional
+cd frontend && npm install && npm run dev         # http://localhost:5173
 ```
 
-`DB_PASSWORD` debe coincidir con `POSTGRES_PASSWORD` de `docker-compose.yml`. Para generar cada secreto: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+PostgreSQL solo toma las credenciales al crear su volumen. Para cambiarlas o empezar de cero, `docker compose down -v` **borra todos los datos** y `docker compose up -d` lo crea de nuevo.
 
-Cuentas del seed: `tecnologo@motpi.test`, `ingeniero@motpi.test`, `docente1@motpi.test`, `docente2@motpi.test` y `encargado@motpi.test`. La contraseña es `SEED_DEMO_PASSWORD` o, si se deja vacía, la definida en `backend/src/seeds/seed-alumnos.ts`.
+### Antes de producción
+
+- `DB_SYNCHRONIZE=false`: con `true`, TypeORM ajusta las tablas en cada arranque y puede borrar columnas con datos. Las migraciones se ejecutan con `npm run migration:run`.
+- Secretos JWT aleatorios y distintos: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+
+Cuentas del seed: `tecnologo@motpi.test`, `ingeniero@motpi.test`, `docente1@motpi.test`, `docente2@motpi.test`, `encargado@motpi.test` y `administrador@motpi.test`. Si alguno de esos correos ya existía, conserva su contraseña. La contraseña es `SEED_DEMO_PASSWORD` o, si se deja vacía, la definida en `backend/src/seeds/seed-alumnos.ts`.
 
 ## Qué está desarrollado
 

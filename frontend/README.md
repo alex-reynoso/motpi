@@ -14,7 +14,7 @@ Vite, React 19 y TypeScript, sin librería de rutas ni de componentes. Para leva
 |---|---|
 | `VITE_API_URL` | `http://localhost:3000/api/v1` |
 
-Para cambiarla, copia `.env.example` a `.env.local`.
+Para cambiarla, copia `.env.template` a `.env`.
 
 ## Organización
 

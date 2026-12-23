@@ -31,8 +31,10 @@ MOTPI autoriza recursos con `Sujeto + Recurso + Acción + Contexto`. Se aplica a
 ### Cambios a lo existente
 
 - `ESTUDIANTE` es sinónimo de `ALUMNO` (`auth/roles.ts`). Compara roles con `esAlumno()` o `normalizarRol()`.
-- `POST` de reactivos, lotes y pesajes exige encargado o administrador: antes un alumno podía alterar el inventario.
-- El token se verifica contra `JWT_ISSUER`; antes contra el literal `'MOTPI'`, y con el `.env.example` nunca se podía consumir.
+- `InventarioSoloLecturaGuard` impide que un alumno haga `POST` de reactivos, lotes o pesajes. Los controladores del almacén no se modificaron.
+- En desarrollo, el backend aplica las migraciones pendientes al arrancar (`app.module.ts`).
+- `docker-compose.yml` toma sus credenciales de `backend/.env`; no hay `.env` en la raíz.
+- El token se verifica contra `JWT_ISSUER`; antes contra el literal `'MOTPI'`, y con el ejemplo anterior de `.env` nunca se podía consumir.
 - `POST /motpi/evaluate` y el préstamo de equipos ahora también se auditan.
 - `GET /prestamos/solicitudes` y `/mis-solicitudes` devuelven solo `tipo = 'EQUIPO'`.
 - Se eliminó la prueba e2e de plantilla ("Hello World"), que no correspondía a ningún endpoint.
@@ -50,11 +52,12 @@ Las interpretaciones de reglas por confirmar están en `backend/README.md`.
 ## Comandos
 
 ```bash
-docker compose up -d                                   # PostgreSQL
+docker compose up -d                                   # PostgreSQL; lee backend/.env
+docker compose down -v                                 # BORRA la base para empezar limpia
 
 cd backend
-npm run migration:run && npm run seed
-npm run start:dev                                      # :3000
+npm run start:dev                                      # :3000; migra y sincroniza
+npm run seed                                           # datos demo, tras el primer arranque
 npm run build && npm test
 npm run test:e2e                                       # borra y recrea motpi_test
 
@@ -65,11 +68,14 @@ npm run build
 
 ## Convenciones
 
+- **No toques los diseños ni las rutinas heredados de `feature/almacen-quimica`** (almacén, panel, login, préstamo de equipos) sin que lo pida el usuario. Extiende desde módulos nuevos.
+
 - Código, comentarios y mensajes en español. Commits con Conventional Commits.
 - Comenta el **porqué** de una regla, no lo que ya dice el código.
 - Las reglas del motor son funciones puras; los datos los reúne el servicio.
 - Toda evaluación se registra con `AuditoriaService`.
-- `synchronize` está desactivado: cada cambio de esquema lleva migración. No edites una ya publicada.
+- `synchronize` está **activo** (`DB_SYNCHRONIZE`) y debe apagarse antes de producción. Borra todo lo que no esté en las entidades: declara ahí cada índice, `CHECK`, `UNIQUE` y llave foránea, con el mismo nombre que en la migración.
+- El trigger de inmutabilidad y la secuencia de folios solo pueden crearse por migración. No edites una ya publicada.
 - PostgreSQL devuelve `numeric` como texto: usa `Number()` y `redondear()`.
 - Compara horas y fechas con `common/fechas.ts`, nunca con la hora del servidor.
 - Bloquea filas siempre en el orden solicitud o alumno → materiales → lotes, por id, para evitar interbloqueos.
@@ -79,4 +85,5 @@ npm run build
 - Varias dependencias son solo ESM: Jest las transpila en `backend/jest.base.js`.
 - `npm run lint` del backend usa `--fix` sobre todo `src` y reformatea archivos ajenos a tu cambio. Usa `npx eslint <archivos>`.
 - Los archivos anteriores a esta fase conservan errores de lint en ambos proyectos.
+- Cambiar `POSTGRES_PASSWORD` no cambia la contraseña de un volumen existente.
 - Revertir la migración borra papeletas, adeudos y auditoría.
