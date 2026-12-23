@@ -4,11 +4,93 @@ Léelo antes de modificar código y actualízalo al terminar cada etapa.
 
 ## Qué es y en qué estado está
 
-MOTPI autoriza recursos con `Sujeto + Recurso + Acción + Contexto`. Se aplica al almacén de química.
+MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recurso + Acción + Contexto`. Se aplica al almacén de química.
 
-- **Rama activa:** `dev/alumnos`, creada desde `feature/almacen-quimica` (en singular; `features/...` no existe).
-- **Fase actual:** roles Alumno y Docente, completos de extremo a extremo.
-- **Capas:** React → controladores → servicios → motor MOTPI → PostgreSQL. No te saltes capas.
+- **Rama activa:** `dev/alumnos`, creada desde `feature/almacen-quimica`.
+- **Fase actual:** apartado 5, Entrega y devolución. Después: 6, 7 y lo pendiente del 8.
+- **Capas (no te saltes ninguna):** Vite + React → controladores NestJS → servicios → motor de políticas MOTPI → PostgreSQL en Docker.
+
+## Reparto del equipo
+
+| Quién | Apartados | Código |
+|---|---|---|
+| Compañero | 1 Usuarios, 2 Inventario, 3 Seguridad química | `usuarios`, `academico`, `reactivos`, `lotes`, `pesajes`, `movimientos`, `inventario`, `components/almacen` |
+| Nosotros | 4 a 8 | `papeletas`, `motpi-engine`, `src/alumno`, `src/docente`, `src/compartido` |
+
+**No modifiques ni sobrescribas la lógica del compañero sin necesidad.** Consume sus entidades y respeta sus contratos. Si necesitas un campo nuevo en una entidad suya, agrégalo por migración, con valor por defecto, y anótalo aquí. Ya agregamos:
+
+- `usuarios`: `nivel_carrera`, `carrera`, `biometria_registrada`.
+- `inscripciones`: `id_docente`.
+- `reactivos`: ficha GHS, `soloDocente`, `entregaInmediata`, `metodoAsignacion`, `codigoQr`.
+
+## Checklist de Requerimientos Funcionales (47 total)
+
+`[x]` realizado y probado · `[ ]` pendiente · `[~]` en progreso o a cargo del compañero
+
+### 1. Gestión de usuarios (A cargo del compañero)
+- [~] Registrar estudiantes, docentes y encargados.
+- [~] Administrar roles de director y administrador.
+- [~] Gestionar números de registro, carreras y relaciones entre alumnos y docentes.
+- [~] Asignar permisos según el rol.
+
+### 2. Gestión de inventario (A cargo del compañero)
+- [~] Registrar reactivos y materiales.
+- [~] Controlar entradas y salidas mediante báscula.
+- [~] Calcular automáticamente el consumo de reactivos.
+- [~] Actualizar existencias en tiempo real.
+- [~] Identificar reactivos mediante códigos QR.
+- [~] Controlar lotes y fechas de caducidad.
+- [~] Aplicar métodos FIFO (PEPS) y FEFO.
+- [~] Generar alertas de existencias bajas.
+
+### 3. Seguridad química (A cargo del compañero)
+- [~] Clasificar reactivos según su peligrosidad.
+- [~] Mostrar pictogramas GHS.
+- [~] Registrar número CAS y medidas de seguridad.
+
+### 4. Solicitudes y préstamos
+- [x] Gestionar solicitudes digitales de material. (`PapeletasService`)
+- [x] Restringir horarios de papeletas. (`HORARIO_CARRERA`)
+  - Tecnólogos: 7:30 a. m. – 2:30 p. m.
+  - Ingenieros: 3:00 p. m. – 8:00 p. m.
+- [x] Exigir 24 horas de anticipación. (`ANTICIPACION_24H`)
+- [x] Evitar solicitudes duplicadas para una misma práctica. (`NO_DUPLICIDAD` e índice único)
+- [x] Restringir materiales exclusivos para docentes. (`EXCLUSIVO_DOCENTE`)
+- [x] Permitir entregas inmediatas de materiales autorizados. (`entregaInmediata`)
+- [x] Notificar falta de disponibilidad. (`DISPONIBILIDAD` y avisos del catálogo)
+- [x] Entregar únicamente al solicitante. (Token ligado a su cuenta y `IDENTIDAD_VERIFICADA`)
+- [~] Identificar estudiantes mediante huella digital. **Simulado:** falta el lector físico (`LectorHuella`).
+- [x] Impedir cambios o materiales adicionales. (`PAPELETA_INMUTABLE` y trigger)
+- [x] Cancelar entregas después de 15 minutos de tolerancia. (`ToleranciaService`)
+
+### 5. Entrega y devolución
+- [~] Registrar entregas y devoluciones. Existe la API; falta la pantalla y la devolución por partes.
+- [~] Verificar limpieza y buen estado del material. Falta distinguir piezas de un mismo renglón.
+- [~] Controlar préstamos de hasta 72 horas, según el material. Falta controlar el plazo de cada material.
+- [~] Registrar devoluciones pendientes, daños y pérdidas.
+- [ ] Generar adeudos por material no devuelto. Hoy solo se calcula al consultar.
+- [x] Excluir consumibles de los adeudos por consumo autorizado.
+
+### 6. Organización del almacén
+- [ ] Organizar solicitudes mediante charolas de colores.
+- [ ] Relacionar charolas con docentes.
+- [ ] Organizar la preparación de materiales entre turnos.
+- [ ] Registrar responsables de preparación y entrega.
+
+### 7. Reportes y trazabilidad
+- [ ] Generar reportes de existencias, entradas y salidas.
+- [ ] Generar reportes de consumo de reactivos.
+- [ ] Generar reportes de préstamos y adeudos.
+- [ ] Consultar historial por alumno, docente y reactivo.
+- [ ] Filtrar reportes por fechas, usuarios, carreras y materiales.
+- [~] Imprimir comprobantes mediante impresora de tickets. El ticket de 80 mm se imprime desde el navegador; falta probarlo en la impresora real.
+
+### 8. Motor de políticas MOTPI (Transversal)
+- [x] Evaluar solicitudes según sujeto, recurso, acción y contexto.
+- [x] Aplicar automáticamente las reglas institucionales.
+- [x] Autorizar o rechazar operaciones justificando las decisiones.
+- [~] Registrar auditorías de las operaciones. Faltan preparación, devolución y liquidación.
+- [x] Controlar el consumo único de tokens mediante JTI y estados en base de datos.
 
 ## Qué se hizo
 
@@ -53,10 +135,9 @@ Revisadas las 24: todas tienen uso y ninguna se eliminó. `recursos`, `laborator
 
 ## Qué sigue
 
-1. **Encargado de almacén:** pantallas sobre `/api/v1/almacen`.
-2. **Director / Administrador:** reportes, usuarios, políticas editables, asignación de docentes a grupos, consulta de `auditoria_motpi`.
-3. **Integración física:** báscula, huella (implementar `LectorHuella`) e impresora.
-4. **Requerimientos:** agregar los 47 al repositorio y crear la matriz de cobertura.
+1. Terminar el apartado 5 y luego 6, 7 y 8, según el checklist.
+2. **Integración física:** lector de huella, báscula (con el compañero) e impresora de tickets.
+3. **Antes de producción:** `DB_SYNCHRONIZE=false` y secretos JWT reales.
 
 Las interpretaciones de reglas por confirmar están en `backend/README.md`.
 
