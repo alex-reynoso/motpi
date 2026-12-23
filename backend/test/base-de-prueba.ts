@@ -16,19 +16,33 @@ const conectar = (database: string) =>
     migrationsTableName: 'migraciones',
   }).initialize();
 
-/**
- * Crea desde cero la base de pruebas, con migraciones y seed, y apunta el
- * proceso hacia ella. Debe llamarse antes de importar la aplicación.
- */
-export async function prepararBaseDePrueba() {
+const nombreBase = () => {
   const nombre = process.env.DB_DATABASE_TEST || 'motpi_test';
   // Protección: esta base se borra, nunca debe ser la de desarrollo.
   if (!/^[a-z0-9_]+_test$/.test(nombre)) {
     throw new Error('DB_DATABASE_TEST debe terminar en "_test".');
   }
+  return nombre;
+};
 
+/** Elimina la base de pruebas, para no dejar datos de prueba en el servidor. */
+export async function eliminarBaseDePrueba() {
   const servidor = await conectar('postgres');
-  await servidor.query(`DROP DATABASE IF EXISTS "${nombre}" WITH (FORCE)`);
+  await servidor.query(
+    `DROP DATABASE IF EXISTS "${nombreBase()}" WITH (FORCE)`,
+  );
+  await servidor.destroy();
+}
+
+/**
+ * Crea desde cero la base de pruebas, con migraciones y seed, y apunta el
+ * proceso hacia ella. Debe llamarse antes de importar la aplicación.
+ */
+export async function prepararBaseDePrueba() {
+  const nombre = nombreBase();
+
+  await eliminarBaseDePrueba();
+  const servidor = await conectar('postgres');
   await servidor.query(`CREATE DATABASE "${nombre}"`);
   await servidor.destroy();
 

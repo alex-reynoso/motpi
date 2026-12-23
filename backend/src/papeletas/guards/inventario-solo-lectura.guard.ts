@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import type { SessionRequest } from '../../auth/guards/jwt-auth.guard';
-import { esAlumno } from '../../auth/roles';
+import { ROL, normalizarRol } from '../../auth/roles';
 import { LotesController } from '../../lotes/lotes.controller';
 import { PesajesController } from '../../pesajes/pesajes.controller';
 import { ReactivosController } from '../../reactivos/reactivos.controller';
@@ -17,8 +17,10 @@ const INVENTARIO = new Set<unknown>([
   ReactivosController,
 ]);
 
+const SOLICITANTES: string[] = [ROL.ALUMNO, ROL.DOCENTE];
+
 /**
- * Impide que un alumno modifique el inventario químico.
+ * Impide que alumnos y docentes modifiquen el inventario químico.
  *
  * Esos controladores no restringen roles. La regla vive aquí para no alterar
  * los módulos del almacén: los demás roles conservan su acceso original.
@@ -34,10 +36,10 @@ export class InventarioSoloLecturaGuard implements CanActivate {
       INVENTARIO.has(contexto.getClass()) &&
       peticion.method !== 'GET' &&
       peticion.user &&
-      esAlumno(peticion.user.rol)
+      SOLICITANTES.includes(normalizarRol(peticion.user.rol))
     ) {
       throw new ForbiddenException(
-        'Los alumnos no pueden modificar el inventario.',
+        'Alumnos y docentes no pueden modificar el inventario.',
       );
     }
     return true;

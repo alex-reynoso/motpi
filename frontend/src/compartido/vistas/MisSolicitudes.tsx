@@ -68,7 +68,11 @@ export default function MisSolicitudes({
                     </p>
                   )}
                   {p.estado === 'DENEGADA' && (
-                    <p className="al-error">{p.decision?.justificacion}</p>
+                    <p className="al-error">
+                      {p.comentarioRevision
+                        ? `${p.docente} la rechazó: ${p.comentarioRevision}`
+                        : p.decision?.justificacion}
+                    </p>
                   )}
                   <details>
                     <summary>Materiales y autorización</summary>

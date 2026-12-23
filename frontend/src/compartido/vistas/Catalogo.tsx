@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
-import type { ApiAlumno } from '../api'
+import type { ApiPortal } from '../api'
 import { Cargable } from '../componentes/Comunes'
 import FichaArticulo from '../componentes/FichaArticulo'
 import { cantidad } from '../formato'
@@ -8,10 +8,12 @@ import type { Consulta } from '../hooks'
 import type { Articulo } from '../tipos'
 
 interface Props {
-  api: ApiAlumno
+  api: ApiPortal
   catalogo: Consulta<Articulo[]>
   seleccion: Record<string, string>
   onAlternar: (id: string) => void
+  /** Los docentes pueden pedir material exclusivo. */
+  esDocente?: boolean
 }
 
 const FILTROS = {
@@ -28,7 +30,7 @@ const FILTROS = {
 const normalizar = (texto: string) =>
   texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-export default function Catalogo({ api, catalogo, seleccion, onAlternar }: Props) {
+export default function Catalogo({ api, catalogo, seleccion, onAlternar, esDocente = false }: Props) {
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState<keyof typeof FILTROS>('todos')
   const [soloSolicitables, setSoloSolicitables] = useState(false)
@@ -103,7 +105,7 @@ export default function Catalogo({ api, catalogo, seleccion, onAlternar }: Props
             (a) =>
               FILTROS[filtro].cumple(a) &&
               (!soloSolicitables ||
-                (!a.soloDocente && a.disponibilidad !== 'AGOTADO')) &&
+                ((esDocente || !a.soloDocente) && a.disponibilidad !== 'AGOTADO')) &&
               normalizar(
                 `${a.nombre} ${a.categoria} ${a.seguridad?.numeroCas ?? ''} ${a.seguridad?.formula ?? ''}`,
               ).includes(texto),
@@ -131,7 +133,9 @@ export default function Catalogo({ api, catalogo, seleccion, onAlternar }: Props
                       {a.disponibilidad === 'BAJO' && ' (existencias bajas)'}
                     </p>
                     <div className="al-etiquetas">
-                      {a.soloDocente && <span className="al-etiqueta error">Solo docente</span>}
+                      {a.soloDocente && <span className={`al-etiqueta ${esDocente ? 'info' : 'error'}`}>
+                          Solo docente
+                        </span>}
                       {a.entregaInmediata && (
                         <span className="al-etiqueta ok">Entrega inmediata</span>
                       )}
@@ -146,7 +150,10 @@ export default function Catalogo({ api, catalogo, seleccion, onAlternar }: Props
                       <button
                         type="button"
                         className={elegido ? 'al-boton' : 'al-boton principal'}
-                        disabled={!elegido && (a.soloDocente || a.disponibilidad === 'AGOTADO')}
+                        disabled={
+                          !elegido &&
+                          ((a.soloDocente && !esDocente) || a.disponibilidad === 'AGOTADO')
+                        }
                         onClick={() => onAlternar(a.id)}
                       >
                         {elegido ? 'Quitar' : 'Agregar'}

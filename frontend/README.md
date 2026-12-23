@@ -18,27 +18,33 @@ Para cambiarla, copia `.env.template` a `.env`.
 
 ## Organización
 
-`App.tsx` maneja la sesión. Si el rol es `ALUMNO` (o `ESTUDIANTE`, su nombre anterior) muestra `alumno/PortalAlumno.tsx`; los demás roles conservan el panel previo.
+`App.tsx` maneja la sesión y muestra el portal de cada rol: `ALUMNO` (o `ESTUDIANTE`, su nombre anterior) y `DOCENTE`. Los demás roles conservan el panel previo.
 
-### Vistas del alumno
+### Vistas
 
-| Ruta | Archivo | Contenido |
-|---|---|---|
-| `#inicio` | `vistas/Inicio.tsx` | Resumen, vencimientos, alertas de adeudo, perfil y reglas |
-| `#catalogo` | `vistas/Catalogo.tsx` | Buscador, filtros, código QR y ficha de seguridad |
-| `#nueva` | `vistas/NuevaPapeleta.tsx` | Papeleta con evaluación en tiempo real |
-| `#solicitudes` | `vistas/MisSolicitudes.tsx` | Estados, justificación, `jti` y comprobante |
-| `#prestamos` | `vistas/PrestamosAdeudos.tsx` | Préstamos, devoluciones y adeudos |
+| Ruta | Archivo | Alumno | Docente |
+|---|---|---|---|
+| `#inicio` | `alumno/` y `docente/vistas/Inicio.tsx` | Sí | Sí |
+| `#revisiones` | `docente/vistas/Revisiones.tsx` | | Visto bueno y seguimiento |
+| `#practicas` | `docente/vistas/Practicas.tsx` | | Crear, editar y desactivar |
+| `#grupos` | `docente/vistas/Grupos.tsx` | | Alumnos, préstamos y adeudos |
+| `#catalogo` | `compartido/vistas/Catalogo.tsx` | Sí | Con material exclusivo |
+| `#nueva` | `compartido/vistas/NuevaPapeleta.tsx` | Sí | Sin elegir docente |
+| `#solicitudes` | `compartido/vistas/MisSolicitudes.tsx` | Sí | Sí |
+| `#prestamos` | `compartido/vistas/PrestamosAdeudos.tsx` | Sí | Sí |
 
-### Piezas compartidas (`src/alumno`)
+### Piezas compartidas (`src/compartido`)
 
 | Archivo | Uso |
 |---|---|
-| `api.ts`, `tipos.ts` | Cliente y contratos del backend |
-| `hooks.ts` | `useConsulta` (carga y refresco) y `useRuta` |
+| `api.ts`, `tipos.ts` | Clientes por rol y contratos del backend |
+| `hooks.ts`, `usePapeletas.ts` | Carga y refresco, ruta actual, y estado de las papeletas propias |
 | `formato.ts` | Fechas en hora de Ciudad de México, unidades y textos de estado |
+| `componentes/Marco.tsx` | Menú y encabezado de los portales |
 | `componentes/FichaArticulo.tsx`, `PictogramaGhs.tsx` | Seguridad química |
 | `componentes/Comprobante.tsx` | Ticket de 80 mm con QR |
+
+Para un rol nuevo: crea su portal con `Marco`, su cliente en `api.ts` y agrégalo en `App.tsx`.
 
 ### Decisiones
 
@@ -50,7 +56,7 @@ Para cambiarla, copia `.env.template` a `.env`.
 
 ## Pendiente
 
-- Portales de Docente, Encargado y Director.
+- Portales de Encargado y Director.
 - Lectura de QR con cámara e impresión directa sin diálogo.
 - Pruebas automatizadas de interfaz.
 - Retirar de `App.tsx` los bloques antiguos deshabilitados con `false &&`, que causan los errores de lint restantes.

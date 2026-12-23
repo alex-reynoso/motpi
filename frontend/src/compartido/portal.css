@@ -1,4 +1,4 @@
-/* Portal del alumno. Usa las variables institucionales de App.css. */
+/* Portales de alumno y docente. Usa las variables institucionales de App.css. */
 
 .al { font-size: 14px; line-height: 1.5; }
 .al h3 { margin: 0; font-size: 17px; text-wrap: balance; }
@@ -9,6 +9,10 @@
 .al .sidebar nav a { color: #d4deeb; }
 .al .sidebar nav a.active, .al .sidebar nav a:hover { color: #fff; }
 .al :focus-visible { outline: 3px solid var(--institution-accent); outline-offset: 2px; }
+.al .al-contador {
+  margin-left: 8px; padding: 1px 7px; border-radius: 9px;
+  background: #fff; color: var(--motpi-navy); font-size: 12px;
+}
 .al .sidebar small { color: #c3d0e1; }
 .al .main { max-width: 1340px; }
 
@@ -62,6 +66,7 @@
   padding: 13px 16px; border-radius: 8px; margin-bottom: 18px;
 }
 .al-aviso.error { background: #fbe6e6; color: #7d1c1c; }
+.al-aviso.ok { background: #e2f4eb; color: #0d6141; }
 .al-aviso.alerta { background: #fdf0dc; color: #6b3d02; }
 
 /* Inicio */
@@ -91,7 +96,7 @@
 
 /* Formularios */
 .al label { display: block; font-weight: bold; font-size: 13px; }
-.al input:not([type='checkbox']), .al select {
+.al input:not([type='checkbox']), .al select, .al textarea {
   display: block; width: 100%; margin-top: 5px; padding: 9px 11px;
   border: 1px solid #b9c4d3; border-radius: 7px; background: #fff; color: inherit; font-size: 14px; font-weight: normal;
 }

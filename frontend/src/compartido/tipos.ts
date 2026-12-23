@@ -1,4 +1,4 @@
-// Contratos de /api/v1/alumno. Las fechas llegan como texto ISO 8601.
+// Contratos de /api/v1/alumno y /api/v1/docente. Las fechas llegan como texto ISO 8601.
 
 export interface Perfil {
   id: string
@@ -26,6 +26,7 @@ export interface Practica {
   numero: number
   nombre: string
   materia: string
+  requiereVistoBueno: boolean
   docentes: { id: string; nombre: string }[]
 }
 
@@ -66,7 +67,8 @@ export interface Articulo {
 
 export interface DatosPapeleta {
   idPractica: string
-  idDocente: string
+  /** Se omite cuando solicita el propio docente. */
+  idDocente?: string
   fechaEntrega: string
   articulos: { tipo: TipoArticulo; id: string; cantidad: number }[]
 }
@@ -113,6 +115,8 @@ export interface Papeleta {
   fechaEntregaReal: string | null
   fechaCancelacion: string | null
   motivoCancelacion: string | null
+  fechaRevision: string | null
+  comentarioRevision: string | null
   entregaInmediata: boolean
   practica: { id: string; numero: number; nombre: string; materia: string }
   docente: string
@@ -131,7 +135,8 @@ export interface Papeleta {
 
 export interface DatosComprobante {
   papeleta: Papeleta
-  alumno: {
+  solicitante: {
+    rol: 'ALUMNO' | 'DOCENTE'
     nombre: string
     numeroRegistro: string | null
     carrera: string | null
@@ -151,4 +156,61 @@ export interface Adeudo {
   estado: 'PENDIENTE' | 'LIQUIDADO'
   fechaCreacion: string
   fechaLiquidacion: string | null
+}
+
+// --- Docente ---
+
+export interface PerfilDocente {
+  id: string
+  nombre: string
+  apellido: string
+  correo: string
+  numeroRegistro: string | null
+  biometriaRegistrada: boolean
+  materias: { id: number; nombre: string; clave: string; alumnos: number }[]
+}
+
+export interface DatosPractica {
+  numero: number
+  nombre: string
+  descripcion: string
+  requiereVistoBueno: boolean
+  activa: boolean
+}
+
+export interface PracticaDocente {
+  id: string
+  numero: number
+  nombre: string
+  descripcion: string | null
+  materia: string
+  idMateria: number
+  activa: boolean
+  requiereVistoBueno: boolean
+}
+
+export interface Grupo {
+  idMateria: number
+  materia: string
+  clave: string
+  periodo: string
+  alumnos: {
+    id: string
+    nombre: string
+    numeroRegistro: string | null
+    carrera: string | null
+    prestamosVigentes: number
+    prestamosVencidos: number
+    adeudosPendientes: number
+  }[]
+}
+
+/** Papeleta de un alumno; no incluye su token de entrega. */
+export type PapeletaDeAlumno = Omit<Papeleta, 'token'> & {
+  tokenEstado: 'ISSUED' | 'CONSUMED' | 'REVOKED' | null
+  alumno: {
+    nombre: string
+    numeroRegistro: string | null
+    carrera: string | null
+  }
 }

@@ -20,18 +20,23 @@ export const ANTICIPACION_MINIMA_HORAS = 24;
 export const TOLERANCIA_ENTREGA_MINUTOS = 15;
 export const HORAS_MAXIMAS_PRESTAMO = 72;
 
+const SOLICITANTES: string[] = [ROL.ALUMNO, ROL.DOCENTE];
+
 const listar = (nombres: string[]) => nombres.join(', ');
 
-/** Esta fase solo admite papeletas de alumnos. */
-const rolAlumno: ReglaPapeleta = {
-  codigo: 'ROL_ALUMNO',
+/**
+ * Aplica a todos los roles a propósito: sin ella, un rol sin reglas propias
+ * pasaría solo las generales y podría quedar autorizado.
+ */
+const rolSolicitante: ReglaPapeleta = {
+  codigo: 'ROL_SOLICITANTE',
   acciones: ['SOLICITAR_PAPELETA'],
   evaluar: ({ sujeto }) =>
-    normalizarRol(sujeto.rol) === ROL.ALUMNO
-      ? { cumple: true, mensaje: 'El solicitante es alumno.' }
+    SOLICITANTES.includes(normalizarRol(sujeto.rol))
+      ? { cumple: true, mensaje: 'Tu rol puede solicitar material.' }
       : {
           cumple: false,
-          mensaje: 'Solo los alumnos pueden enviar esta papeleta.',
+          mensaje: 'Solo alumnos y docentes pueden enviar papeletas.',
         },
 };
 
@@ -39,6 +44,7 @@ const rolAlumno: ReglaPapeleta = {
 const condicionAcademica: ReglaPapeleta = {
   codigo: 'CONDICION_ACADEMICA',
   acciones: ['SOLICITAR_PAPELETA'],
+  roles: [ROL.ALUMNO],
   evaluar: ({ sujeto }) =>
     sujeto.condicionAcademica === 'REGULAR'
       ? { cumple: true, mensaje: 'Condición académica regular.' }
@@ -53,6 +59,7 @@ const condicionAcademica: ReglaPapeleta = {
 const practicaYDocente: ReglaPapeleta = {
   codigo: 'PRACTICA_Y_DOCENTE',
   acciones: ['SOLICITAR_PAPELETA'],
+  roles: [ROL.ALUMNO],
   evaluar: ({ contexto }) => {
     if (!contexto.practicaInscrita) {
       return {
@@ -81,6 +88,7 @@ const practicaYDocente: ReglaPapeleta = {
 const horarioPorCarrera: ReglaPapeleta = {
   codigo: 'HORARIO_CARRERA',
   acciones: ['SOLICITAR_PAPELETA'],
+  roles: [ROL.ALUMNO],
   evaluar: ({ sujeto, contexto }) => {
     if (!sujeto.nivelCarrera) {
       return {
@@ -147,11 +155,11 @@ const anticipacionMinima: ReglaPapeleta = {
 const noDuplicidad: ReglaPapeleta = {
   codigo: 'NO_DUPLICIDAD',
   acciones: ['SOLICITAR_PAPELETA'],
-  evaluar: ({ contexto }) =>
+  evaluar: ({ sujeto, contexto }) =>
     contexto.folioDuplicado
       ? {
           cumple: false,
-          mensaje: `Ya tienes la papeleta ${contexto.folioDuplicado} para esta práctica.`,
+          mensaje: `Ya tienes la papeleta ${contexto.folioDuplicado} para esta práctica${sujeto.rol === ROL.DOCENTE ? ' en esa fecha y hora' : ''}.`,
         }
       : { cumple: true, mensaje: 'No hay otra papeleta para esta práctica.' },
 };
@@ -163,7 +171,13 @@ const exclusivoDocente: ReglaPapeleta = {
   evaluar: ({ sujeto, recursos }) => {
     const restringidos = recursos.filter((r) => r.soloDocente);
     return restringidos.length === 0 || sujeto.rol === ROL.DOCENTE
-      ? { cumple: true, mensaje: 'Ningún material es exclusivo de docentes.' }
+      ? {
+          cumple: true,
+          mensaje:
+            restringidos.length === 0
+              ? 'Ningún material es exclusivo de docentes.'
+              : 'Como docente puedes solicitar material exclusivo.',
+        }
       : {
           cumple: false,
           mensaje: `Material exclusivo para docentes: ${listar(restringidos.map((r) => r.nombre))}.`,
@@ -226,15 +240,15 @@ const estadoEntregable: ReglaPapeleta = {
   },
 };
 
-/** Libera el material apartado para que otros alumnos puedan usarlo. */
+/** Libera el material apartado para que otras personas puedan usarlo. */
 const toleranciaEntrega: ReglaPapeleta = {
   codigo: 'TOLERANCIA_15_MIN',
-  acciones: ['RECIBIR_PAPELETA'],
+  acciones: ['RECIBIR_PAPELETA', 'REVISAR_PAPELETA'],
   evaluar: ({ contexto }) => {
     const limite =
       contexto.fechaEntrega.getTime() + TOLERANCIA_ENTREGA_MINUTOS * MINUTO_MS;
     return contexto.ahora.getTime() <= limite
-      ? { cumple: true, mensaje: 'La entrega está dentro de la tolerancia.' }
+      ? { cumple: true, mensaje: 'La papeleta sigue vigente.' }
       : {
           cumple: false,
           mensaje: `Pasaron los ${TOLERANCIA_ENTREGA_MINUTOS} minutos de tolerancia; la papeleta se cancela.`,
@@ -254,9 +268,10 @@ const identidad: ReglaPapeleta = {
         },
 };
 
-/** Orden en el que se muestran las reglas al alumno. */
+/** Reglas generales y de alumno, en el orden en que se muestran. */
 export const REGLAS_ALUMNO: ReglaPapeleta[] = [
-  rolAlumno,
+  rolSolicitante,
+
   condicionAcademica,
   practicaYDocente,
   horarioPorCarrera,

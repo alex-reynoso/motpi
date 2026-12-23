@@ -59,7 +59,7 @@ export const tiempoRestante = (iso: string) => {
 type Tono = 'info' | 'ok' | 'alerta' | 'error' | 'neutro'
 
 export const ESTADOS: Record<EstadoPapeleta, { texto: string; tono: Tono }> = {
-  PENDIENTE: { texto: 'Pendiente', tono: 'alerta' },
+  PENDIENTE: { texto: 'Pendiente de visto bueno', tono: 'alerta' },
   AUTORIZADA: { texto: 'Autorizada', tono: 'ok' },
   DENEGADA: { texto: 'Rechazada', tono: 'error' },
   EN_PREPARACION: { texto: 'En charola de preparación', tono: 'info' },

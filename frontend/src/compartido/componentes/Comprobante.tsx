@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import { useCallback } from 'react'
 
-import type { ApiAlumno } from '../api'
+import type { ApiPortal } from '../api'
 import { ESTADOS, cantidad, fechaHora } from '../formato'
 import { useConsulta } from '../hooks'
 import { Cargable, Modal } from './Comunes'
@@ -18,7 +18,7 @@ export default function Comprobante({
   id,
   onCerrar,
 }: {
-  api: ApiAlumno
+  api: ApiPortal
   id: string
   onCerrar: () => void
 }) {
@@ -39,7 +39,7 @@ export default function Comprobante({
   return (
     <Modal titulo="Comprobante" onCerrar={onCerrar}>
       <Cargable consulta={consulta}>
-        {({ papeleta: p, alumno, qr, fechaEmision }) => (
+        {({ papeleta: p, solicitante, qr, fechaEmision }) => (
           <>
             {/* Aquí y no en el CSS global: solo debe regir con el ticket abierto. */}
             <style>{'@page { size: 80mm 200mm; margin: 4mm; }'}</style>
@@ -48,12 +48,12 @@ export default function Comprobante({
               <p className="folio">{p.folio}</p>
               <p>{ESTADOS[p.estado].texto}</p>
               <hr />
-              <p><b>Alumno:</b> {alumno.nombre}</p>
-              <p><b>Registro:</b> {alumno.numeroRegistro}</p>
-              <p><b>Carrera:</b> {alumno.carrera}</p>
+              <p><b>{solicitante.rol === 'DOCENTE' ? 'Docente' : 'Alumno'}:</b> {solicitante.nombre}</p>
+              <p><b>Registro:</b> {solicitante.numeroRegistro}</p>
+              {solicitante.carrera && <p><b>Carrera:</b> {solicitante.carrera}</p>}
               <p><b>Práctica:</b> {p.practica.numero}. {p.practica.nombre}</p>
               <p><b>Materia:</b> {p.practica.materia}</p>
-              <p><b>Docente:</b> {p.docente}</p>
+              {solicitante.rol === 'ALUMNO' && <p><b>Docente:</b> {p.docente}</p>}
               <p><b>Entrega:</b> {fechaHora(p.fechaEntrega)}</p>
               <p><b>Tolerancia hasta:</b> {fechaHora(p.fechaLimiteTolerancia)}</p>
               {p.prestamo && (

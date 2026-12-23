@@ -1,7 +1,7 @@
-import { Cargable, Estado } from '../componentes/Comunes'
-import { POR_RECOGER, fechaHora, tiempoRestante } from '../formato'
-import type { Consulta } from '../hooks'
-import type { Adeudo, Papeleta, Perfil, Reglas } from '../tipos'
+import { Cargable, Estado } from '../../compartido/componentes/Comunes'
+import { POR_RECOGER, fechaHora, tiempoRestante } from '../../compartido/formato'
+import type { Consulta } from '../../compartido/hooks'
+import type { Adeudo, Papeleta, Perfil, Reglas } from '../../compartido/tipos'
 
 interface Props {
   perfil: Consulta<{ perfil: Perfil; reglas: Reglas }>

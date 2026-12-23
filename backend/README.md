@@ -11,9 +11,9 @@ API en NestJS 11 y TypeORM sobre PostgreSQL. Para levantarla, consulta el [READM
 | `npm run migration:run` / `:show` / `:revert` | Migraciones |
 | `npm run seed` | Datos de demostración; se puede repetir |
 | `npm test` | Pruebas unitarias, sin base de datos |
-| `npm run test:e2e` | Pruebas con PostgreSQL real |
+| `npm run test:e2e` | Pruebas de alumno y docente con PostgreSQL real |
 
-`test:e2e` **borra y recrea** la base `DB_DATABASE_TEST` (por defecto `motpi_test`). Rechaza nombres que no terminen en `_test`.
+`test:e2e` **recrea** la base `DB_DATABASE_TEST` (por defecto `motpi_test`) y la elimina al terminar. Rechaza nombres que no terminen en `_test`.
 
 ## Variables de entorno
 
@@ -35,7 +35,7 @@ API en NestJS 11 y TypeORM sobre PostgreSQL. Para levantarla, consulta el [READM
 | `auth` | Login, guards y roles |
 | `academico` | Materias, inscripciones (con docente) y prácticas |
 | `motpi-engine` | Reglas, tokens `jti` y auditoría |
-| `papeletas` | Alumno: catálogo, papeletas, comprobante y adeudos. Almacén: entrega y devolución |
+| `papeletas` | Alumno y docente: catálogo, papeletas, comprobante y adeudos. Docente: prácticas, grupos y revisión. Almacén: entrega y devolución |
 | `materiales` | Material por cantidad |
 | `reactivos`, `lotes`, `pesajes`, `movimientos` | Almacén químico |
 | `inventario`, `prestamos` | Equipo único con número de serie (flujo anterior) |
@@ -68,6 +68,21 @@ Cuerpo de `validar` y de `POST /papeletas`:
 }
 ```
 
+## Endpoints del docente
+
+Prefijo `/api/v1/docente`. Requieren rol `DOCENTE`.
+
+| Método y ruta | Función |
+|---|---|
+| `GET /perfil`, `GET /grupos` | Materias que imparte y alumnos, con préstamos y adeudos |
+| `GET /practicas`, `POST /practicas`, `PATCH /practicas/:id` | Prácticas de sus materias; se desactivan, no se borran |
+| `GET /revisiones` | Papeletas de sus alumnos, sin el `jti` |
+| `POST /revisiones/:id/aprobar` | Visto bueno: autoriza y emite el token |
+| `POST /revisiones/:id/rechazar` | `{ motivo }`: deniega y libera el material |
+| `/catalogo`, `/papeletas`, `/adeudos` | Igual que el alumno, para sus propias papeletas (sin `PATCH`) |
+
+En sus papeletas no se envía `idDocente`: el responsable es él mismo.
+
 ## Endpoints del almacén
 
 Prefijo `/api/v1/almacen`. Requieren `ENCARGADO_LABORATORIO` o `ADMINISTRADOR_SISTEMA`. Son el contrato para la interfaz del encargado.
@@ -81,19 +96,21 @@ Prefijo `/api/v1/almacen`. Requieren `ENCARGADO_LABORATORIO` o `ADMINISTRADOR_SI
 
 ## Reglas del motor
 
-Están en `src/motpi-engine/politicas/reglas-alumno.ts`. Se evalúan todas, para que el alumno vea todos los motivos a la vez.
+Están en `src/motpi-engine/politicas`. Se evalúan todas las que aplican al rol, para mostrar todos los motivos a la vez.
 
 | Código | Regla |
 |---|---|
-| `ROL_ALUMNO` | Solo alumnos envían papeletas |
-| `CONDICION_ACADEMICA` | Debe ser `REGULAR` (heredada del préstamo de equipos) |
-| `PRACTICA_Y_DOCENTE` | Práctica y docente corresponden a la inscripción |
-| `HORARIO_CARRERA` | Tecnólogo 07:30–14:30; Ingeniero 15:00–20:00 |
+| `ROL_SOLICITANTE` | Solo alumnos y docentes envían papeletas |
+| `CONDICION_ACADEMICA` | Alumno: debe ser `REGULAR` (heredada del préstamo de equipos) |
+| `PRACTICA_Y_DOCENTE` | Alumno: práctica y docente corresponden a la inscripción |
+| `HORARIO_CARRERA` | Alumno: Tecnólogo 07:30–14:30; Ingeniero 15:00–20:00 |
+| `PRACTICA_IMPARTIDA` | Docente: la práctica es de una materia que imparte |
 | `ANTICIPACION_24H` | 24 h, salvo que todo sea de entrega inmediata |
-| `NO_DUPLICIDAD` | Una papeleta por alumno y práctica |
-| `EXCLUSIVO_DOCENTE` | Bloquea material exclusivo |
+| `NO_DUPLICIDAD` | Alumno: una por práctica. Docente: una por práctica, fecha y hora |
+| `EXCLUSIVO_DOCENTE` | Bloquea material exclusivo a los alumnos |
 | `DISPONIBILIDAD` | Existencias suficientes de todo lo pedido |
 | `PAPELETA_INMUTABLE` | Sin cambios después del envío |
+| `DOCENTE_RESPONSABLE`, `PENDIENTE_DE_REVISION` | Al dar el visto bueno |
 | `ESTADO_ENTREGABLE`, `TOLERANCIA_15_MIN`, `IDENTIDAD_VERIFICADA` | Al entregar |
 
 **Interpretaciones por confirmar con la institución**
@@ -101,17 +118,23 @@ Están en `src/motpi-engine/politicas/reglas-alumno.ts`. Se evalúan todas, para
 - El horario se aplica a la **hora de entrega programada**, no a la hora en que se envía el formulario.
 - Una papeleta denegada o cancelada puede volver a solicitarse; una ya devuelta, no.
 - Tener adeudos genera una alerta, pero **no bloquea** nuevas papeletas.
-- La decisión `PERMITIDO` autoriza directamente. `PENDIENTE` está reservado para un futuro visto bueno del docente.
+- El visto bueno es **opcional por práctica** y está desactivado por defecto: sin él, `PERMITIDO` autoriza directamente.
+- El docente no tiene horario por carrera, pero **sí** cumple las 24 h de anticipación.
+- Las prácticas son comunes a todos los docentes de la materia.
 
-**Agregar una regla:** añade un objeto `ReglaPapeleta` a `REGLAS_ALUMNO` y su prueba en `reglas-alumno.spec.ts`. Debe ser una función pura.
+**Agregar una regla:** añade un objeto `ReglaPapeleta` a `REGLAS_ALUMNO` o `REGLAS_DOCENTE`, con su prueba. Usa `roles` si no aplica a todos. Debe ser una función pura.
 
 ## Estados
 
 ```
-PERMITIDO → AUTORIZADA → EN_PREPARACION → ENTREGADA → DEVUELTA
-                 └──────────────┴→ CANCELADA_TOLERANCIA
+PERMITIDO → [PENDIENTE] → AUTORIZADA → EN_PREPARACION → ENTREGADA → DEVUELTA
+                 │             └──────────────┴→ CANCELADA_TOLERANCIA
+                 ├→ DENEGADA (rechazo del docente)
+                 └→ CANCELADA_TOLERANCIA (sin respuesta)
 DENEGADO  → DENEGADA
 ```
+
+`PENDIENTE` solo ocurre si la práctica exige visto bueno: el material queda apartado, pero no hay token hasta que el docente aprueba.
 
 Una papeleta con solo consumibles termina en `ENTREGADA`.
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import type { ApiAlumno } from '../api'
+import type { ApiPortal } from '../api'
 import { Cargable } from '../componentes/Comunes'
 import FichaArticulo from '../componentes/FichaArticulo'
 import {
@@ -10,18 +10,23 @@ import {
   fechaHora,
   fechaLocal,
 } from '../formato'
-import { useConsulta, type Consulta } from '../hooks'
+import type { Consulta } from '../hooks'
 import type {
   Articulo,
   DatosPapeleta,
   Papeleta,
+  Practica,
   Reglas,
   ResultadoEvaluacion,
 } from '../tipos'
 
 interface Props {
-  api: ApiAlumno
+  api: ApiPortal
   catalogo: Consulta<Articulo[]>
+  /** Solo las que se pueden solicitar. */
+  practicas: Consulta<Practica[]>
+  /** El docente es responsable de su propia papeleta: no elige a otro. */
+  esDocente?: boolean
   reglas: Reglas | undefined
   seleccion: Record<string, string>
   onSeleccion: (seleccion: Record<string, string>) => void
@@ -35,13 +40,14 @@ const ESPERA_VALIDACION_MS = 500
 export default function NuevaPapeleta({
   api,
   catalogo,
+  practicas,
+  esDocente = false,
   reglas,
   seleccion,
   onSeleccion,
   onEnviada,
   onComprobante,
 }: Props) {
-  const practicas = useConsulta(api.practicas)
   const [idPractica, setIdPractica] = useState('')
   const [idDocente, setIdDocente] = useState('')
   const [fecha, setFecha] = useState('')
@@ -72,17 +78,17 @@ export default function NuevaPapeleta({
       cantidad: Number(seleccion[a.id]),
     }))
     const completo =
-      idPractica && idDocente && fecha && hora && articulos.length > 0 &&
+      idPractica && (esDocente || idDocente) && fecha && hora && articulos.length > 0 &&
       articulos.every((a) => a.cantidad > 0)
     if (!completo) return ''
     const datos: DatosPapeleta = {
       idPractica,
-      idDocente,
+      ...(esDocente ? {} : { idDocente }),
       fechaEntrega: aIsoInstitucional(fecha, hora),
       articulos,
     }
     return JSON.stringify(datos)
-  }, [elegidos, seleccion, idPractica, idDocente, fecha, hora])
+  }, [elegidos, seleccion, idPractica, idDocente, fecha, hora, esDocente])
 
   useEffect(() => {
     if (!clave || enviada) return
@@ -140,14 +146,24 @@ export default function NuevaPapeleta({
 
   if (enviada) {
     const autorizada = enviada.estado === 'AUTORIZADA'
+    const pendiente = enviada.estado === 'PENDIENTE'
     return (
       <section className="al-panel al-resultado" role="status">
         <h3>
           {autorizada
             ? `Papeleta ${enviada.folio} autorizada`
-            : `Papeleta ${enviada.folio} rechazada`}
+            : pendiente
+              ? `Papeleta ${enviada.folio} enviada a tu docente`
+              : `Papeleta ${enviada.folio} rechazada`}
         </h3>
         <p>{enviada.decision?.justificacion}</p>
+        {pendiente && (
+          <p>
+            MOTPI la permitió y el material quedó apartado. El comprobante
+            estará disponible cuando {enviada.docente} dé su visto bueno, antes
+            del <strong>{fechaHora(enviada.fechaEntrega)}</strong>.
+          </p>
+        )}
         {autorizada && (
           <p>
             Recoge tu material el <strong>{fechaHora(enviada.fechaEntrega)}</strong>.
@@ -181,7 +197,14 @@ export default function NuevaPapeleta({
             {(lista) =>
               lista.length === 0 ? (
                 <p className="al-vacio">
-                  No hay prácticas activas en tus materias. Consulta a tu docente.
+                  {esDocente ? (
+                    <>
+                      No tienes prácticas activas.{' '}
+                      <a href="#practicas">Administrar prácticas</a>
+                    </>
+                  ) : (
+                    'No hay prácticas activas en tus materias. Consulta a tu docente.'
+                  )}
                 </p>
               ) : (
                 <>
@@ -200,23 +223,31 @@ export default function NuevaPapeleta({
                       ))}
                     </select>
                   </label>
-                  <label className="ancho">
-                    Docente
-                    <select
-                      value={idDocente}
-                      onChange={(e) => setIdDocente(e.target.value)}
-                      disabled={!practica}
-                    >
-                      <option value="">
-                        {practica && practica.docentes.length === 0
-                          ? 'Tu grupo no tiene docente asignado'
-                          : 'Elige al docente'}
-                      </option>
-                      {practica?.docentes.map((d) => (
-                        <option key={d.id} value={d.id}>{d.nombre}</option>
-                      ))}
-                    </select>
-                  </label>
+                  {!esDocente && (
+                    <label className="ancho">
+                      Docente
+                      <select
+                        value={idDocente}
+                        onChange={(e) => setIdDocente(e.target.value)}
+                        disabled={!practica}
+                      >
+                        <option value="">
+                          {practica && practica.docentes.length === 0
+                            ? 'Tu grupo no tiene docente asignado'
+                            : 'Elige al docente'}
+                        </option>
+                        {practica?.docentes.map((d) => (
+                          <option key={d.id} value={d.id}>{d.nombre}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {practica?.requiereVistoBueno && !esDocente && (
+                    <p className="al-nota ancho">
+                      Esta práctica requiere el visto bueno del docente antes de
+                      la entrega.
+                    </p>
+                  )}
                 </>
               )
             }
@@ -234,10 +265,12 @@ export default function NuevaPapeleta({
             Hora
             <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
           </label>
-          {reglas?.horario && (
+          {reglas && (
             <p className="al-nota ancho">
-              Tu horario es de {reglas.horario.inicio} a {reglas.horario.fin}, con{' '}
-              {reglas.anticipacionHoras} horas de anticipación salvo entrega inmediata.
+              {reglas.horario &&
+                `Tu horario es de ${reglas.horario.inicio} a ${reglas.horario.fin}. `}
+              Solicita con {reglas.anticipacionHoras} horas de anticipación, salvo
+              entrega inmediata.
             </p>
           )}
         </section>
@@ -301,8 +334,8 @@ export default function NuevaPapeleta({
         <h3>Evaluación de MOTPI</h3>
         {!clave ? (
           <p className="al-vacio">
-            Completa la práctica, el docente, la fecha, la hora y los materiales
-            para evaluar tu papeleta.
+            Completa la práctica, {!esDocente && 'el docente, '}la fecha, la hora
+            y los materiales para evaluar tu papeleta.
           </p>
         ) : !actual ? (
           <p className="al-vacio">Evaluando…</p>

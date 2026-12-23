@@ -7,15 +7,19 @@ import {
 import { DataSource } from 'typeorm';
 
 import { MINUTO_MS } from '../common/fechas';
-import { Material } from '../materiales/entities/material.entity';
 import { TOLERANCIA_ENTREGA_MINUTOS } from '../motpi-engine/politicas/reglas-alumno';
-import { TokenAuditService } from '../motpi-engine/token-audit.service';
 import {
   EstadoSolicitud,
   SolicitudPrestamo,
 } from '../prestamos/entities/solicitud-prestamo.entity';
-import { AsignacionLote } from './entities/asignacion-lote.entity';
-import { DetallePapeleta } from './entities/detalle-papeleta.entity';
+import { ReservasService } from './reservas.service';
+
+/** Incluye PENDIENTE: sin visto bueno también hay material apartado. */
+const POR_RECOGER = [
+  EstadoSolicitud.PENDIENTE,
+  EstadoSolicitud.AUTORIZADA,
+  EstadoSolicitud.EN_PREPARACION,
+];
 
 /**
  * Cancela papeletas no recogidas dentro de la tolerancia y libera lo apartado.
@@ -32,7 +36,7 @@ export class ToleranciaService
 
   constructor(
     private readonly dataSource: DataSource,
-    private readonly tokens: TokenAuditService,
+    private readonly reservas: ReservasService,
   ) {}
 
   onApplicationBootstrap() {
@@ -57,7 +61,7 @@ export class ToleranciaService
       .select('s.id_solicitud', 'id')
       .where("s.tipo = 'PAPELETA'")
       .andWhere('s.estado IN (:...estados)', {
-        estados: [EstadoSolicitud.AUTORIZADA, EstadoSolicitud.EN_PREPARACION],
+        estados: POR_RECOGER,
       })
       .andWhere('s.fecha_limite_tolerancia < :ahora', { ahora })
       .getRawMany<{ id: string }>();
@@ -79,41 +83,20 @@ export class ToleranciaService
         .set({
           estado: EstadoSolicitud.CANCELADA_TOLERANCIA,
           fecha_cancelacion: ahora,
-          motivo_cancelacion: `No se recogió dentro de los ${TOLERANCIA_ENTREGA_MINUTOS} minutos de tolerancia.`,
+          motivo_cancelacion: () =>
+            `CASE WHEN estado = 'PENDIENTE'
+              THEN 'El docente no dio su visto bueno antes de la entrega.'
+              ELSE 'No se recogió dentro de los ${TOLERANCIA_ENTREGA_MINUTOS} minutos de tolerancia.'
+            END`,
         })
         .where('id_solicitud = :id', { id })
         .andWhere('estado IN (:...estados)', {
-          estados: [EstadoSolicitud.AUTORIZADA, EstadoSolicitud.EN_PREPARACION],
+          estados: POR_RECOGER,
         })
         .execute();
       if (cambio.affected !== 1) return false;
 
-      const detalles = await manager.getRepository(DetallePapeleta).find({
-        where: { solicitud: { id_solicitud: id } },
-        relations: { material: true, asignaciones: true },
-      });
-      // Mismo orden de bloqueo que al apartar, para evitar interbloqueos.
-      const materiales = detalles
-        .filter((d) => d.material)
-        .sort((a, b) =>
-          a.material!.id_material < b.material!.id_material ? -1 : 1,
-        );
-      for (const d of materiales) {
-        await manager
-          .getRepository(Material)
-          .increment(
-            { id_material: d.material!.id_material },
-            'existencia_disponible',
-            Number(d.cantidad),
-          );
-      }
-      for (const a of detalles.flatMap((d) => d.asignaciones)) {
-        await manager
-          .getRepository(AsignacionLote)
-          .update(a.id_asignacion, { estado: 'LIBERADA' });
-      }
-
-      await this.tokens.revocar(id, manager);
+      await this.reservas.liberar(id, manager);
       return true;
     });
   }

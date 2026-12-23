@@ -3,7 +3,10 @@ import type { Decision } from '../engine.service';
 export type NivelCarrera = 'TECNOLOGO' | 'INGENIERO';
 
 export type AccionPapeleta =
-  'SOLICITAR_PAPELETA' | 'MODIFICAR_PAPELETA' | 'RECIBIR_PAPELETA';
+  | 'SOLICITAR_PAPELETA'
+  | 'MODIFICAR_PAPELETA'
+  | 'REVISAR_PAPELETA'
+  | 'RECIBIR_PAPELETA';
 
 /** Quién pide. */
 export interface SujetoPapeleta {
@@ -36,6 +39,10 @@ export interface ContextoPapeleta {
   folioDuplicado: string | null;
   /** Estado actual; nulo si todavía no se envía. */
   estadoPapeleta: string | null;
+  /** Solo para papeletas de docente: imparte la materia de la práctica. */
+  practicaImpartida?: boolean;
+  /** Solo en la revisión: es el docente elegido por el alumno. */
+  esDocenteResponsable?: boolean;
   /** Solo se conoce en la entrega. */
   identidadVerificada?: boolean;
 }
@@ -66,5 +73,7 @@ export interface ResultadoPapeleta {
 export interface ReglaPapeleta {
   codigo: string;
   acciones: AccionPapeleta[];
+  /** Roles a los que aplica; si se omite, a todos. */
+  roles?: string[];
   evaluar(e: EvaluacionPapeleta): { cumple: boolean; mensaje: string };
 }

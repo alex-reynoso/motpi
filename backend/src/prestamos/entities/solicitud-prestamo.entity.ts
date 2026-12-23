@@ -28,14 +28,30 @@ export enum EstadoSolicitud {
 
 @Entity('solicitudes_prestamo')
 @Check('CHK_solicitud_tipo', `"tipo" IN ('EQUIPO', 'PAPELETA')`)
-@Check('CHK_papeleta_completa', `"tipo" = 'EQUIPO' OR ("folio" IS NOT NULL AND "id_practica" IS NOT NULL AND "id_docente" IS NOT NULL AND "fecha_entrega_programada" IS NOT NULL AND "fecha_limite_tolerancia" IS NOT NULL)`)
-@Index('UQ_papeleta_vigente_por_practica', ['usuario', 'practica'], {
+@Check(
+  'CHK_papeleta_completa',
+  `"tipo" = 'EQUIPO' OR ("folio" IS NOT NULL AND "id_practica" IS NOT NULL AND "id_docente" IS NOT NULL AND "fecha_entrega_programada" IS NOT NULL AND "fecha_limite_tolerancia" IS NOT NULL)`,
+)
+@Check(
+  'CHK_solicitud_rol_solicitante',
+  `"rol_solicitante" IN ('ALUMNO', 'DOCENTE')`,
+)
+@Index('UQ_papeleta_alumno_por_practica', ['usuario', 'practica'], {
   unique: true,
-  where: `"tipo" = 'PAPELETA' AND "estado" NOT IN ('DENEGADA', 'CANCELADA', 'CANCELADA_TOLERANCIA')`,
+  where: `"tipo" = 'PAPELETA' AND "rol_solicitante" = 'ALUMNO' AND "estado" NOT IN ('DENEGADA', 'CANCELADA', 'CANCELADA_TOLERANCIA')`,
 })
-@Index('IDX_papeleta_tolerancia', ['fecha_limite_tolerancia'], {
-  where: `"tipo" = 'PAPELETA' AND "estado" IN ('AUTORIZADA', 'EN_PREPARACION')`,
+@Index(
+  'UQ_papeleta_docente_por_entrega',
+  ['usuario', 'practica', 'fecha_entrega_programada'],
+  {
+    unique: true,
+    where: `"tipo" = 'PAPELETA' AND "rol_solicitante" = 'DOCENTE' AND "estado" NOT IN ('DENEGADA', 'CANCELADA', 'CANCELADA_TOLERANCIA')`,
+  },
+)
+@Index('IDX_papeleta_por_recoger', ['fecha_limite_tolerancia'], {
+  where: `"tipo" = 'PAPELETA' AND "estado" IN ('PENDIENTE', 'AUTORIZADA', 'EN_PREPARACION')`,
 })
+@Index('IDX_papeleta_docente', ['docente', 'estado'])
 export class SolicitudPrestamo {
   @PrimaryGeneratedColumn('uuid', { name: 'id_solicitud' })
   id_solicitud: string;
@@ -45,7 +61,7 @@ export class SolicitudPrestamo {
     type: 'timestamptz',
   })
   fecha_solicitud: Date;
- 
+
   @Column({
     type: 'varchar',
     length: 20,
@@ -81,6 +97,17 @@ export class SolicitudPrestamo {
     foreignKeyConstraintName: 'FK_solicitud_docente',
   })
   docente: Usuario | null;
+
+  /** Rol con el que se envió; se conserva aunque el usuario cambie de rol. */
+  @Column({ type: 'varchar', length: 20, default: 'ALUMNO' })
+  rol_solicitante: 'ALUMNO' | 'DOCENTE';
+
+  /** Momento en que el docente dio o negó su visto bueno. */
+  @Column({ type: 'timestamptz', nullable: true })
+  fecha_revision: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  comentario_revision: string | null;
 
   @Column({ type: 'boolean', default: false })
   entrega_inmediata: boolean;

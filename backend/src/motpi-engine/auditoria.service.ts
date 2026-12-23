@@ -9,6 +9,7 @@ export type OrigenEvaluacion =
   | 'VALIDACION_PREVIA'
   | 'ENVIO_PAPELETA'
   | 'MODIFICACION_PAPELETA'
+  | 'REVISION_DOCENTE'
   | 'ENTREGA_PAPELETA';
 
 export interface RegistroAuditoria {

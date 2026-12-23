@@ -1,24 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment,
    @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument --
    supertest tipa el cuerpo de las respuestas como any. */
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 
-import { PASSWORD_DEMO } from '../src/seeds/seed-alumnos';
-import { prepararBaseDePrueba } from './base-de-prueba';
-
-const HORA = 3_600_000;
-
-/** Próxima fecha a la hora indicada (UTC-6), con más de 24 h de margen. */
-function entregaValida(hora: string): string {
-  const dia = new Date(Date.now() + 48 * HORA - 6 * HORA)
-    .toISOString()
-    .slice(0, 10);
-  return new Date(`${dia}T${hora}:00-06:00`).toISOString();
-}
+import { HORA, entrar, entregaValida, iniciarApp, terminarApp } from './ayudas';
 
 describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
   let app: INestApplication<App>;
@@ -77,39 +65,18 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
     Number((await db.query(`SELECT count(*) AS n FROM ${sql}`))[0].n);
 
   beforeAll(async () => {
-    await prepararBaseDePrueba();
-    // Importación diferida: la configuración se lee al cargar el módulo.
-    const { AppModule } = await import('../src/app.module.js');
-    const modulo = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = modulo.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        transform: true,
-        forbidNonWhitelisted: true,
-      }),
-    );
-    await app.init();
+    app = await iniciarApp();
     db = app.get(DataSource);
 
-    const entrar = async (correo: string) =>
-      (
-        await request(app.getHttpServer())
-          .post('/api/v1/auth/login')
-          .send({ correo, password: PASSWORD_DEMO })
-          .expect(201)
-      ).body.access_token as string;
-    tecnologo = await entrar('tecnologo@motpi.test');
-    ingeniero = await entrar('ingeniero@motpi.test');
-    encargado = await entrar('encargado@motpi.test');
+    tecnologo = (await entrar(app, 'tecnologo@motpi.test')).token;
+    ingeniero = (await entrar(app, 'ingeniero@motpi.test')).token;
+    encargado = (await entrar(app, 'encargado@motpi.test')).token;
 
     practicas = (await como(tecnologo).get('alumno/practicas')).body.practicas;
     articulos = (await como(tecnologo).get('alumno/catalogo')).body.articulos;
   });
 
-  afterAll(() => app?.close());
+  afterAll(() => terminarApp(app));
 
   it('sincroniza las tablas sin perder índices, CHECK ni valores por defecto', async () => {
     // La aplicación ya sincronizó al arrancar: no debe quedar nada por cambiar.
@@ -117,7 +84,7 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
     expect(cambios.upQueries.map((q) => q.query)).toEqual([]);
     expect(
       await contar(
-        "pg_indexes WHERE indexname = 'UQ_papeleta_vigente_por_practica' AND indexdef LIKE '%WHERE%'",
+        "pg_indexes WHERE indexname = 'UQ_papeleta_alumno_por_practica' AND indexdef LIKE '%WHERE%'",
       ),
     ).toBe(1);
     expect(

@@ -8,6 +8,7 @@ import { DataSource, EntityManager, In, Not } from 'typeorm';
 
 import { Inscripcion } from '../academico/entities/inscripciones.entity';
 import { Practica } from '../academico/entities/practicas.entity';
+import { ROL } from '../auth/roles';
 import { HORA_MS, MINUTO_MS } from '../common/fechas';
 import { Material } from '../materiales/entities/material.entity';
 import { AuditoriaService } from '../motpi-engine/auditoria.service';
@@ -32,7 +33,7 @@ import { AsignacionLote } from './entities/asignacion-lote.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
 import { ToleranciaService } from './tolerancia.service';
 
-const RELACIONES = {
+export const RELACIONES_PAPELETA = {
   usuario: true,
   docente: true,
   practica: { materia: true },
@@ -44,7 +45,7 @@ const RELACIONES = {
   },
 } as const;
 
-/** Envío y consulta de papeletas por parte del alumno. */
+/** Envío y consulta de papeletas propias, de alumno o de docente. */
 @Injectable()
 export class PapeletasService {
   constructor(
@@ -86,7 +87,7 @@ export class PapeletasService {
     await this.tolerancia.cancelarVencidas();
 
     const id = await this.dataSource.transaction(async (manager) => {
-      // Bloquear al alumno pone en fila sus envíos: un doble clic no puede
+      // Bloquear al solicitante pone en fila sus envíos: un doble clic no puede
       // evaluar dos veces "sin duplicados".
       await manager.getRepository(Usuario).findOne({
         where: { id_usuario: idUsuario },
@@ -109,6 +110,13 @@ export class PapeletasService {
 
       const resultado = this.engine.evaluarPapeleta(evaluacion);
       const permitida = resultado.decision === 'PERMITIDO';
+      const esDocente = usuario.rol.nombre === ROL.DOCENTE;
+      // El visto bueno se pide solo al alumno, y solo si la práctica lo exige.
+      const estado = !permitida
+        ? EstadoSolicitud.DENEGADA
+        : practica.requiere_visto_bueno && !esDocente
+          ? EstadoSolicitud.PENDIENTE
+          : EstadoSolicitud.AUTORIZADA;
 
       const [{ folio }]: { folio: string }[] = await manager.query(
         `SELECT 'PAP-' || lpad(nextval('papeletas_folio_seq')::text, 6, '0') AS folio`,
@@ -122,9 +130,8 @@ export class PapeletasService {
           docente,
           tipo: 'PAPELETA',
           folio,
-          estado: permitida
-            ? EstadoSolicitud.AUTORIZADA
-            : EstadoSolicitud.DENEGADA,
+          estado,
+          rol_solicitante: esDocente ? 'DOCENTE' : 'ALUMNO',
           entrega_inmediata: evaluacion.recursos.every(
             (r) => r.entregaInmediata,
           ),
@@ -160,6 +167,9 @@ export class PapeletasService {
 
       if (permitida) {
         await this.apartar(detalles, datos.lotes, manager);
+      }
+      // Sin visto bueno no hay token: no podría entregarse por error.
+      if (estado === EstadoSolicitud.AUTORIZADA) {
         await this.tokens.issueToken(solicitud, manager);
       }
 
@@ -212,7 +222,7 @@ export class PapeletasService {
       .getRepository(SolicitudPrestamo)
       .find({
         where: { tipo: 'PAPELETA', usuario: { id_usuario: idUsuario } },
-        relations: RELACIONES,
+        relations: RELACIONES_PAPELETA,
         order: { fecha_solicitud: 'DESC' },
       });
     const papeletas = await this.presentar(solicitudes);
@@ -243,7 +253,8 @@ export class PapeletasService {
     return {
       success: true,
       papeleta,
-      alumno: {
+      solicitante: {
+        rol: solicitud.rol_solicitante,
         nombre: `${solicitud.usuario.nombre} ${solicitud.usuario.apellido}`,
         numeroRegistro: solicitud.usuario.matricula,
         carrera: solicitud.usuario.carrera,
@@ -295,6 +306,12 @@ export class PapeletasService {
     }
 
     const fechaEntrega = new Date(dto.fechaEntrega);
+    // El docente es responsable de su propia papeleta.
+    const idDocente =
+      usuario.rol.nombre === ROL.DOCENTE ? idUsuario : dto.idDocente;
+    if (!idDocente) {
+      throw new BadRequestException('Indica al docente de la práctica.');
+    }
     const { reactivos, materiales } = await this.catalogo.cargarArticulos(
       idsPedidos,
       manager,
@@ -313,7 +330,7 @@ export class PapeletasService {
     });
     const docente = await manager
       .getRepository(Usuario)
-      .findOne({ where: { id_usuario: dto.idDocente } });
+      .findOne({ where: { id_usuario: idDocente } });
 
     const inscripciones = practica
       ? await manager.getRepository(Inscripcion).find({
@@ -326,11 +343,23 @@ export class PapeletasService {
         })
       : [];
 
+    const esDocente = usuario.rol.nombre === ROL.DOCENTE;
+    const practicaImpartida =
+      esDocente && practica
+        ? await manager.getRepository(Inscripcion).existsBy({
+            docente: { id_usuario: idUsuario },
+            materia: { id_materia: practica.materia.id_materia, estado: true },
+            estado: 'ACTIVA',
+          })
+        : false;
+
     const duplicada = await manager.getRepository(SolicitudPrestamo).findOne({
       where: {
         tipo: 'PAPELETA',
         usuario: { id_usuario: idUsuario },
         practica: { id_practica: dto.idPractica },
+        // El docente puede repetir la práctica con otro grupo, a otra hora.
+        ...(esDocente ? { fecha_entrega_programada: fechaEntrega } : {}),
         // Una papeleta denegada o cancelada sí puede volver a solicitarse.
         estado: Not(
           In([
@@ -378,9 +407,10 @@ export class PapeletasService {
         fechaEntrega,
         practicaInscrita: inscripciones.length > 0,
         docenteRelacionado: inscripciones.some(
-          (i) => i.docente?.id_usuario === dto.idDocente,
+          (i) => i.docente?.id_usuario === idDocente,
         ),
         folioDuplicado: duplicada?.folio ?? null,
+        ...(esDocente ? { practicaImpartida } : {}),
         estadoPapeleta: null,
       },
     };
@@ -481,13 +511,14 @@ export class PapeletasService {
           tipo: 'PAPELETA',
           usuario: { id_usuario: idUsuario },
         },
-        relations: RELACIONES,
+        relations: RELACIONES_PAPELETA,
       });
     if (!solicitud) throw new NotFoundException('Papeleta no encontrada.');
     return solicitud;
   }
 
-  private async presentar(solicitudes: SolicitudPrestamo[]) {
+  /** Convierte entidades al formato común que consumen los portales. */
+  async presentar(solicitudes: SolicitudPrestamo[]) {
     const filtro = {
       where: {
         solicitud: { id_solicitud: In(solicitudes.map((s) => s.id_solicitud)) },
@@ -518,6 +549,8 @@ export class PapeletasService {
         fechaEntregaReal: s.fecha_entrega_real,
         fechaCancelacion: s.fecha_cancelacion,
         motivoCancelacion: s.motivo_cancelacion,
+        fechaRevision: s.fecha_revision,
+        comentarioRevision: s.comentario_revision,
         entregaInmediata: s.entrega_inmediata,
         practica: {
           id: s.practica!.id_practica,

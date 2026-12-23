@@ -7,11 +7,15 @@ import {
   TipoRecurso,
 } from './dto/evaluate-access.dto';
 
+import { normalizarRol } from '../auth/roles';
 import { REGLAS_ALUMNO } from './politicas/reglas-alumno';
+import { REGLAS_DOCENTE } from './politicas/reglas-docente';
 import type {
   EvaluacionPapeleta,
   ResultadoPapeleta,
 } from './politicas/tipos';
+
+const REGLAS = [...REGLAS_ALUMNO, ...REGLAS_DOCENTE];
 
 export type Decision = 'PERMITIDO' | 'DENEGADO';
 
@@ -186,14 +190,17 @@ export class EngineService {
   }
 
   /**
-   * Evalúa una papeleta de alumno contra las reglas que aplican a la acción.
+   * Evalúa una papeleta contra las reglas que aplican a la acción y al rol.
    *
    * No se detiene en la primera falla: el alumno recibe todos los motivos en
    * una sola respuesta y puede corregir la papeleta completa.
    */
   evaluarPapeleta(evaluacion: EvaluacionPapeleta): ResultadoPapeleta {
-    const reglas = REGLAS_ALUMNO.filter((regla) =>
-      regla.acciones.includes(evaluacion.accion),
+    const rol = normalizarRol(evaluacion.sujeto.rol);
+    const reglas = REGLAS.filter(
+      (regla) =>
+        regla.acciones.includes(evaluacion.accion) &&
+        (!regla.roles || regla.roles.includes(rol)),
     ).map((regla) => ({
       codigo: regla.codigo,
       ...regla.evaluar(evaluacion),

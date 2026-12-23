@@ -36,13 +36,15 @@ export class ArticuloPapeletaDto {
   cantidad: number;
 }
 
-/** Datos para validar o enviar una papeleta. El alumno sale de la sesión. */
+/** Datos para validar o enviar una papeleta. El solicitante sale de la sesión. */
 export class CrearPapeletaDto {
   @IsUUID()
   idPractica: string;
 
+  /** Obligatorio para alumnos; se ignora si quien solicita es docente. */
+  @IsOptional()
   @IsUUID()
-  idDocente: string;
+  idDocente?: string;
 
   /** ISO 8601 con zona horaria, p. ej. 2026-03-04T16:00:00Z. */
   @IsISO8601({ strict: true })

@@ -34,4 +34,8 @@ export class Practica {
 
   @Column({ type: 'boolean', default: true })
   activa: boolean;
+
+  /** Si es verdadero, lo autorizado por MOTPI espera al docente. */
+  @Column({ type: 'boolean', default: false })
+  requiere_visto_bueno: boolean;
 }

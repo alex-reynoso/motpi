@@ -2,7 +2,7 @@
 
 Autoriza el uso de recursos según quién los pide, qué pide, para qué y en qué circunstancias. Esta versión se aplica al almacén de química y laboratorio.
 
-La fase actual (`dev/alumnos`) cubre el rol **Alumno** de extremo a extremo.
+La rama `dev/alumnos` cubre los roles **Alumno** y **Docente** de extremo a extremo.
 
 ## Arquitectura en 5 capas
 
@@ -54,6 +54,7 @@ Cuentas del seed: `tecnologo@motpi.test`, `ingeniero@motpi.test`, `docente1@motp
 - **Políticas:** horario por carrera, 24 h de anticipación, no duplicidad, exclusivos de docente, disponibilidad, inmutabilidad y tolerancia de 15 min.
 - **Trazabilidad:** auditoría de cada evaluación y token de un solo uso.
 - **Seguimiento:** estados, comprobante de 80 mm con QR, préstamos, devoluciones y adeudos.
+- **Docente:** prácticas de sus materias, visto bueno opcional por práctica, grupos con préstamos y adeudos, y papeletas propias con material exclusivo.
 - **Almacén:** reactivos, lotes, pesajes y movimientos (fase anterior). Preparar, entregar, devolver y liquidar papeletas funciona por API, aún sin pantalla.
 
 ## Qué falta
@@ -62,11 +63,10 @@ Cuentas del seed: `tecnologo@motpi.test`, `ingeniero@motpi.test`, `docente1@motp
 
 | Área | Pendiente |
 |---|---|
-| Docente | Panel, papeletas propias, uso de material exclusivo, visto bueno de prácticas |
 | Encargado | Pantallas para charola, entrega, devolución y adeudos |
-| Director / Administrador | Reportes, usuarios, políticas editables, consulta de auditoría |
+| Director / Administrador | Reportes, usuarios, asignación de docentes a grupos, políticas editables, consulta de auditoría |
 | Hardware | Báscula, lector de huella (hoy simulado) e impresora de tickets directa |
-| Alumno | Cancelar una papeleta, lectura de QR con cámara, notificaciones |
+| Alumno y Docente | Cancelar una papeleta, lectura de QR con cámara, notificaciones |
 | Seguridad | Cierre de sesión en servidor usando el `jti` de sesión, límite de intentos de acceso |
 
 ## Más documentación

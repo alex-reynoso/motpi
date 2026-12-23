@@ -13,6 +13,7 @@ import {
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { SessionRequest } from '../auth/guards/jwt-auth.guard';
 import { ROL } from '../auth/roles';
+import { AdeudosService } from './adeudos.service';
 import { AlumnoService } from './alumno.service';
 import { CatalogoService } from './catalogo.service';
 import { CrearPapeletaDto, ModificarPapeletaDto } from './dto/papeleta.dto';
@@ -24,6 +25,7 @@ import { PapeletasService } from './papeletas.service';
 export class AlumnoController {
   constructor(
     private readonly alumno: AlumnoService,
+    private readonly misAdeudos: AdeudosService,
     private readonly catalogo: CatalogoService,
     private readonly papeletas: PapeletasService,
   ) {}
@@ -91,6 +93,6 @@ export class AlumnoController {
 
   @Get('adeudos')
   adeudos(@Req() req: SessionRequest) {
-    return this.alumno.adeudos(req.user!.sub);
+    return this.misAdeudos.listar(req.user!.sub);
   }
 }

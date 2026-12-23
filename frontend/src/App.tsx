@@ -10,6 +10,7 @@ import {
 import './App.css'
 import Login, { type Usuario } from './auth/Login'
 import PortalAlumno from './alumno/PortalAlumno'
+import PortalDocente from './docente/PortalDocente'
 import { API_BASE } from './config'
 import AlmacenQuimico from './components/almacen/AlmacenQuimico'
 
@@ -328,6 +329,8 @@ function App() {
   // ESTUDIANTE es el nombre anterior del rol ALUMNO.
   const esEstudiante = rol === 'ALUMNO' || rol === 'ESTUDIANTE'
 
+  const esDocente = rol === 'DOCENTE'
+
   const esAdministrador =
     rol === 'ADMINISTRADOR_SISTEMA'
 
@@ -562,8 +565,8 @@ function App() {
   // -------------------- CARGA INICIAL --------------------
 
   useEffect(() => {
-    // El portal del alumno consulta sus propios datos.
-    if (!tokenSesion || !usuarioSesion || esEstudiante) return
+    // Los portales de alumno y docente consultan sus propios datos.
+    if (!tokenSesion || !usuarioSesion || esEstudiante || esDocente) return
 
     void cargarInventario()
     void cargarSolicitudes()
@@ -571,6 +574,7 @@ function App() {
     tokenSesion,
     usuarioSesion,
     esEstudiante,
+    esDocente,
     cargarInventario,
     cargarSolicitudes,
   ])
@@ -754,9 +758,10 @@ function App() {
     return <Login onLogin={iniciarSesion} />
   }
 
-  if (esEstudiante) {
+  if (esEstudiante || esDocente) {
+    const Portal = esDocente ? PortalDocente : PortalAlumno
     return (
-      <PortalAlumno
+      <Portal
         token={tokenSesion}
         usuario={usuarioSesion}
         estilos={estilosInstitucionales}
