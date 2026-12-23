@@ -1,10 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
+
+import type { SessionPayload } from '../auth/guards/jwt-auth.guard';
 
 import { HORA_MS } from '../common/fechas';
 import { Lote } from '../lotes/entities/lote.entity';
@@ -19,37 +22,23 @@ import {
   EstadoSolicitud,
   SolicitudPrestamo,
 } from '../prestamos/entities/solicitud-prestamo.entity';
+import { Usuario } from '../usuarios/entities/usuarios.entity';
 import { redondear } from './catalogo.service';
-import type {
-  DevolverPapeletaDto,
-  EntregarPapeletaDto,
-} from './dto/papeleta.dto';
-import { Adeudo, TipoAdeudo } from './entities/adeudo.entity';
+import type { EntregarPapeletaDto } from './dto/papeleta.dto';
 import { AsignacionLote } from './entities/asignacion-lote.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
-import {
-  CondicionDevolucion,
-  DevolucionDetalle,
-} from './entities/devolucion-detalle.entity';
 import { VerificacionBiometrica } from './entities/verificacion-biometrica.entity';
+import { CONTEXTO_ALMACEN, sujetoAlmacen } from './evaluacion-almacen';
 import { LectorHuella } from './lector-huella';
+import { PapeletasService, RELACIONES_PAPELETA } from './papeletas.service';
 import { ToleranciaService } from './tolerancia.service';
 
-const ADEUDO_POR_CONDICION: Record<
-  Exclude<CondicionDevolucion, CondicionDevolucion.BUENO>,
-  { tipo: TipoAdeudo; texto: string }
-> = {
-  SUCIO: { tipo: 'LIMPIEZA', texto: 'Material devuelto sin limpiar' },
-  DANADO: { tipo: 'DANO', texto: 'Material devuelto con daños' },
-  PERDIDO: { tipo: 'PERDIDA', texto: 'Material no devuelto' },
-};
+const ENTREGABLES = [
+  EstadoSolicitud.AUTORIZADA,
+  EstadoSolicitud.EN_PREPARACION,
+];
 
-/**
- * Transiciones que ejecuta el almacén sobre las papeletas de alumnos.
- *
- * Es el contrato mínimo para completar el ciclo del alumno; la interfaz del
- * encargado corresponde a una fase posterior.
- */
+/** Preparación y entrega de papeletas en el almacén. */
 @Injectable()
 export class OperacionPapeletasService {
   constructor(
@@ -59,26 +48,126 @@ export class OperacionPapeletasService {
     private readonly tokens: TokenAuditService,
     private readonly tolerancia: ToleranciaService,
     private readonly lectorHuella: LectorHuella,
+    private readonly papeletas: PapeletasService,
   ) {}
 
-  /** AUTORIZADA → EN_PREPARACION: el material pasa a la charola. */
-  async preparar(id: string) {
+  /** Papeletas que esperan entrega, por hora programada. */
+  async porEntregar() {
     await this.tolerancia.cancelarVencidas();
+
+    const solicitudes = await this.dataSource
+      .getRepository(SolicitudPrestamo)
+      .find({
+        where: { tipo: 'PAPELETA', estado: In(ENTREGABLES) },
+        relations: RELACIONES_PAPELETA,
+        order: { fecha_entrega_programada: 'ASC' },
+      });
+    return {
+      success: true,
+      papeletas: await this.papeletas.presentarConPersona(solicitudes),
+    };
+  }
+
+  /**
+   * Muestra a quién y qué se entregará, sin consumir el token. El encargado
+   * compara a la persona con estos datos antes de confirmar.
+   */
+  async verificar(token: string) {
+    await this.tolerancia.cancelarVencidas();
+
+    const { estado, solicitud } = await this.tokens.verificar(token);
+    if (solicitud.tipo !== 'PAPELETA') {
+      throw new BadRequestException('El token no corresponde a una papeleta.');
+    }
+    if (estado !== 'ISSUED') {
+      throw new ConflictException(
+        estado === 'CONSUMED'
+          ? `El comprobante de ${solicitud.folio} ya se usó en una entrega.`
+          : `El comprobante de ${solicitud.folio} fue anulado: la papeleta se canceló.`,
+      );
+    }
+    const completa = await this.dataSource
+      .getRepository(SolicitudPrestamo)
+      .findOneOrFail({
+        where: { id_solicitud: solicitud.id_solicitud },
+        relations: RELACIONES_PAPELETA,
+      });
+    const [papeleta] = await this.papeletas.presentarConPersona([completa]);
+    return { success: true, papeleta };
+  }
+
+  /** Da de alta la huella de quien aún no la tiene, para poder entregarle. */
+  async registrarHuella(idUsuario: string, idEncargado: string) {
+    const usuario = await this.dataSource
+      .getRepository(Usuario)
+      .findOne({ where: { id_usuario: idUsuario } });
+    if (!usuario) throw new NotFoundException('Usuario no encontrado.');
+    // Reemplazar una huella permitiría suplantar a su dueño.
+    if (usuario.biometria_registrada) {
+      throw new ConflictException('La persona ya tiene huella registrada.');
+    }
+
+    const huella = await this.lectorHuella.registrar(usuario);
+    if (!huella.verificada) {
+      throw new UnprocessableEntityException(huella.detalle);
+    }
+    await this.dataSource
+      .getRepository(Usuario)
+      .update(idUsuario, { biometria_registrada: true });
+    await this.auditoria.registrar({
+      origen: 'REGISTRO_HUELLA',
+      idUsuario: idEncargado,
+      evaluacion: {
+        sujeto: { id: idEncargado },
+        accion: 'REGISTRAR_HUELLA',
+        recurso: { idUsuario, matricula: usuario.matricula },
+        contexto: { ahora: new Date(), simulada: huella.simulada },
+      },
+      resultado: { decision: 'PERMITIDO', justificacion: huella.detalle },
+    });
+    return { success: true, id: idUsuario, simulada: huella.simulada };
+  }
+
+  /** AUTORIZADA → EN_PREPARACION: el material pasa a la charola. */
+  async preparar(id: string, encargado: SessionPayload) {
+    await this.tolerancia.cancelarVencidas();
+
+    const solicitud = await this.dataSource
+      .getRepository(SolicitudPrestamo)
+      .findOne({ where: { id_solicitud: id, tipo: 'PAPELETA' } });
+    if (!solicitud) throw new NotFoundException('Papeleta no encontrada.');
+
+    const evaluacion: EvaluacionPapeleta = {
+      accion: 'PREPARAR_PAPELETA',
+      sujeto: sujetoAlmacen(encargado),
+      recursos: [],
+      contexto: {
+        ...CONTEXTO_ALMACEN,
+        ahora: new Date(),
+        fechaEntrega: solicitud.fecha_entrega_programada!,
+        estadoPapeleta: solicitud.estado,
+      },
+    };
+    const resultado = this.engine.evaluarPapeleta(evaluacion);
+    await this.auditoria.registrar({
+      origen: 'PREPARACION_PAPELETA',
+      idUsuario: encargado.sub,
+      idSolicitud: id,
+      evaluacion: { ...evaluacion, recurso: { folio: solicitud.folio } },
+      resultado,
+    });
+    if (resultado.decision === 'DENEGADO') {
+      throw new UnprocessableEntityException(resultado.justificacion);
+    }
 
     const cambio = await this.dataSource
       .getRepository(SolicitudPrestamo)
       .update(
-        {
-          id_solicitud: id,
-          tipo: 'PAPELETA',
-          estado: EstadoSolicitud.AUTORIZADA,
-        },
+        { id_solicitud: id, estado: EstadoSolicitud.AUTORIZADA },
         { estado: EstadoSolicitud.EN_PREPARACION },
       );
     if (cambio.affected !== 1) {
-      throw new BadRequestException(
-        'Solo se pueden preparar papeletas autorizadas.',
-      );
+      throw new ConflictException('La papeleta ya cambió de estado.');
     }
     return { success: true, id, estado: EstadoSolicitud.EN_PREPARACION };
   }
@@ -140,10 +229,6 @@ export class OperacionPapeletasService {
     }
 
     return this.dataSource.transaction(async (manager) => {
-      const estados = [
-        EstadoSolicitud.AUTORIZADA,
-        EstadoSolicitud.EN_PREPARACION,
-      ];
       // Mismo orden que la cancelación por tolerancia (solicitud y luego token)
       // para que no se bloqueen entre sí. Si algo falla, todo se revierte y el
       // token sigue vigente.
@@ -152,7 +237,7 @@ export class OperacionPapeletasService {
         .update(SolicitudPrestamo)
         .set({ estado: EstadoSolicitud.ENTREGADA, fecha_entrega_real: ahora })
         .where('id_solicitud = :id', { id })
-        .andWhere('estado IN (:...estados)', { estados })
+        .andWhere('estado IN (:...estados)', { estados: ENTREGABLES })
         .execute();
       if (cambio.affected !== 1) {
         throw new BadRequestException(
@@ -191,134 +276,6 @@ export class OperacionPapeletasService {
         biometria: huella,
         fechaLimiteDevolucion: fechaLimite,
       };
-    });
-  }
-
-  /** Registra la devolución completa y genera los adeudos que correspondan. */
-  async devolver(id: string, dto: DevolverPapeletaDto) {
-    return this.dataSource.transaction(async (manager) => {
-      const solicitud = await manager.getRepository(SolicitudPrestamo).findOne({
-        where: { id_solicitud: id, tipo: 'PAPELETA' },
-        relations: { usuario: true },
-      });
-      if (!solicitud) throw new NotFoundException('Papeleta no encontrada.');
-
-      const prestables = await manager.getRepository(DetallePapeleta).find({
-        where: { solicitud: { id_solicitud: id }, consumible: false },
-        relations: { material: true },
-        order: { material: { id_material: 'ASC' } },
-      });
-
-      // Lo consumible no se devuelve; de lo demás debe declararse todo.
-      const declarados = new Map(dto.articulos.map((a) => [a.idDetalle, a]));
-      if (
-        declarados.size !== dto.articulos.length ||
-        declarados.size !== prestables.length ||
-        prestables.some((d) => !declarados.has(d.id_detalle))
-      ) {
-        throw new BadRequestException(
-          'Indica una vez la condición de cada material no consumible de la papeleta.',
-        );
-      }
-
-      const cambio = await manager
-        .createQueryBuilder()
-        .update(Prestamo)
-        .set({ estado: 'DEVUELTO', fecha_devolucion_real: new Date() })
-        .where('id_solicitud = :id', { id })
-        .andWhere("estado = 'ACTIVO'")
-        .execute();
-      if (cambio.affected !== 1) {
-        throw new BadRequestException(
-          'La papeleta no tiene un préstamo activo.',
-        );
-      }
-
-      let adeudos = 0;
-      for (const detalle of prestables) {
-        const { condicion, cantidadAfectada, observaciones } = declarados.get(
-          detalle.id_detalle,
-        )!;
-        const cantidad = Number(detalle.cantidad);
-        const afectadas =
-          condicion === CondicionDevolucion.BUENO
-            ? 0
-            : (cantidadAfectada ?? cantidad);
-        if (afectadas > cantidad) {
-          throw new BadRequestException(
-            `Solo se prestaron ${cantidad} de ${detalle.material!.nombre}.`,
-          );
-        }
-
-        await manager.getRepository(DevolucionDetalle).insert({
-          detalle: { id_detalle: detalle.id_detalle },
-          condicion,
-          cantidad_afectada: afectadas,
-          observaciones: observaciones ?? null,
-        });
-        // Lo afectado vuelve a estar disponible al liquidar el adeudo.
-        await manager
-          .getRepository(Material)
-          .increment(
-            { id_material: detalle.material!.id_material },
-            'existencia_disponible',
-            cantidad - afectadas,
-          );
-
-        if (condicion !== CondicionDevolucion.BUENO) {
-          const { tipo, texto } = ADEUDO_POR_CONDICION[condicion];
-          await manager.getRepository(Adeudo).insert({
-            usuario: { id_usuario: solicitud.usuario.id_usuario },
-            detalle: { id_detalle: detalle.id_detalle },
-            tipo,
-            cantidad: afectadas,
-            descripcion: observaciones
-              ? `${texto}: ${observaciones}`
-              : `${texto}.`,
-          });
-          adeudos++;
-        }
-      }
-
-      await manager
-        .getRepository(SolicitudPrestamo)
-        .update(id, { estado: EstadoSolicitud.DEVUELTA });
-      return {
-        success: true,
-        id,
-        estado: EstadoSolicitud.DEVUELTA,
-        adeudosGenerados: adeudos,
-      };
-    });
-  }
-
-  /** El alumno limpió, reparó o repuso el material: vuelve a estar disponible. */
-  async liquidarAdeudo(idAdeudo: string) {
-    return this.dataSource.transaction(async (manager) => {
-      const cambio = await manager
-        .getRepository(Adeudo)
-        .update(
-          { id_adeudo: idAdeudo, estado: 'PENDIENTE' },
-          { estado: 'LIQUIDADO', fecha_liquidacion: new Date() },
-        );
-      if (cambio.affected !== 1) {
-        throw new BadRequestException(
-          'El adeudo no existe o ya fue liquidado.',
-        );
-      }
-
-      const adeudo = await manager.getRepository(Adeudo).findOneOrFail({
-        where: { id_adeudo: idAdeudo },
-        relations: { detalle: { material: true } },
-      });
-      await manager
-        .getRepository(Material)
-        .increment(
-          { id_material: adeudo.detalle.material!.id_material },
-          'existencia_disponible',
-          adeudo.cantidad,
-        );
-      return { success: true, id: idAdeudo, estado: 'LIQUIDADO' };
     });
   }
 

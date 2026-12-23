@@ -59,3 +59,13 @@ export async function entrar(app: INestApplication<App>, correo: string) {
     patch: (ruta: string, cuerpo: object) => pedir('patch', ruta).send(cuerpo),
   };
 }
+
+/** Renglón de una devolución; lo que no se indica vale cero. */
+export const revisado = (idDetalle: string, piezas: object) => ({
+  idDetalle,
+  buenas: 0,
+  sucias: 0,
+  danadas: 0,
+  perdidas: 0,
+  ...piezas,
+});

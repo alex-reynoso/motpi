@@ -6,10 +6,10 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
 
+import { MINUTO_MS } from '../common/fechas';
 import { Inscripcion } from '../academico/entities/inscripciones.entity';
 import { Practica } from '../academico/entities/practicas.entity';
 import { ROL } from '../auth/roles';
-import { HORA_MS, MINUTO_MS } from '../common/fechas';
 import { Material } from '../materiales/entities/material.entity';
 import { AuditoriaService } from '../motpi-engine/auditoria.service';
 import { EngineService } from '../motpi-engine/engine.service';
@@ -31,6 +31,7 @@ import { CatalogoService, LoteDisponible, redondear } from './catalogo.service';
 import type { ArticuloPapeletaDto, CrearPapeletaDto } from './dto/papeleta.dto';
 import { AsignacionLote } from './entities/asignacion-lote.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
+import { fechaLimite, piezasPendientes } from './plazos';
 import { ToleranciaService } from './tolerancia.service';
 
 export const RELACIONES_PAPELETA = {
@@ -41,7 +42,8 @@ export const RELACIONES_PAPELETA = {
     reactivo: true,
     material: true,
     asignaciones: { lote: true },
-    devolucion: true,
+
+    devoluciones: true,
   },
 } as const;
 
@@ -586,25 +588,42 @@ export class PapeletasService {
           unidad: d.unidad,
           consumible: d.consumible,
           // Cada material tiene su plazo; el préstamo guarda el más corto.
-          fechaLimite:
-            s.fecha_entrega_real && d.horas_prestamo
-              ? new Date(
-                  s.fecha_entrega_real.getTime() + d.horas_prestamo * HORA_MS,
-                )
-              : null,
+          fechaLimite: fechaLimite(s, d),
           lotes: d.asignaciones.map((a) => ({
             codigo: a.lote.codigo,
             fechaCaducidad: a.lote.fechaCaducidad,
             cantidad: Number(a.cantidad),
           })),
-          devolucion: d.devolucion
-            ? {
-                condicion: d.devolucion.condicion,
-                cantidadAfectada: d.devolucion.cantidad_afectada,
-                observaciones: d.devolucion.observaciones,
-              }
-            : null,
+          // Solo tiene sentido una vez entregado lo que no se consume.
+          pendiente:
+            s.fecha_entrega_real && !d.consumible ? piezasPendientes(d) : 0,
+          devoluciones: d.devoluciones.map((v) => ({
+            condicion: v.condicion,
+            cantidad: v.cantidad,
+            observaciones: v.observaciones,
+            fecha: v.fecha,
+          })),
         })),
+      };
+    });
+  }
+
+  /** Vista para terceros: agrega a la persona y omite el `jti`. */
+  async presentarConPersona(solicitudes: SolicitudPrestamo[]) {
+    const papeletas = await this.presentar(solicitudes);
+    return papeletas.map(({ token, ...papeleta }, i) => {
+      const { usuario: u, rol_solicitante } = solicitudes[i];
+      return {
+        ...papeleta,
+        tokenEstado: token?.estado ?? null,
+        persona: {
+          id: u.id_usuario,
+          nombre: `${u.nombre} ${u.apellido}`,
+          numeroRegistro: u.matricula,
+          carrera: u.carrera,
+          rol: rol_solicitante,
+          biometriaRegistrada: u.biometria_registrada,
+        },
       };
     });
   }

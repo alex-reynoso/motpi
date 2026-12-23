@@ -14,6 +14,9 @@ export interface ResultadoHuella {
  * implementación registrada con este token en `PapeletasModule`.
  */
 export abstract class LectorHuella {
+  /** Captura la huella en el lector. MOTPI solo guarda que está registrada. */
+  abstract registrar(usuario: Usuario): Promise<ResultadoHuella>;
+
   abstract verificar(
     usuario: Usuario,
     opciones?: { simularHuellaValida?: boolean },
@@ -26,6 +29,15 @@ export abstract class LectorHuella {
  */
 @Injectable()
 export class LectorHuellaSimulado extends LectorHuella {
+  registrar(): Promise<ResultadoHuella> {
+    return Promise.resolve({
+      metodo: 'HUELLA_DIGITAL',
+      verificada: true,
+      simulada: true,
+      detalle: 'Registro simulado.',
+    });
+  }
+
   verificar(
     usuario: Usuario,
     opciones: { simularHuellaValida?: boolean } = {},
@@ -38,7 +50,7 @@ export class LectorHuellaSimulado extends LectorHuella {
       verificada,
       simulada: true,
       detalle: !usuario.biometria_registrada
-        ? 'El alumno no tiene huella registrada.'
+        ? 'La persona no tiene huella registrada.'
         : verificada
           ? 'Coincidencia simulada.'
           : 'Rechazo simulado.',

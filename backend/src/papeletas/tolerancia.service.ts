@@ -7,12 +7,14 @@ import {
 import { DataSource } from 'typeorm';
 
 import { MINUTO_MS } from '../common/fechas';
+import { AuditoriaService } from '../motpi-engine/auditoria.service';
 import { TOLERANCIA_ENTREGA_MINUTOS } from '../motpi-engine/politicas/reglas-alumno';
 import {
   EstadoSolicitud,
   SolicitudPrestamo,
 } from '../prestamos/entities/solicitud-prestamo.entity';
 import { ReservasService } from './reservas.service';
+import { VencimientosService } from './vencimientos.service';
 
 /** Incluye PENDIENTE: sin visto bueno también hay material apartado. */
 const POR_RECOGER = [
@@ -37,13 +39,17 @@ export class ToleranciaService
   constructor(
     private readonly dataSource: DataSource,
     private readonly reservas: ReservasService,
+    private readonly vencimientos: VencimientosService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   onApplicationBootstrap() {
     this.temporizador = setInterval(() => {
-      this.cancelarVencidas().catch((error: unknown) =>
-        this.logger.error('No se pudo revisar la tolerancia de entrega', error),
-      );
+      this.cancelarVencidas()
+        .then(() => this.vencimientos.generarAdeudos())
+        .catch((error: unknown) =>
+          this.logger.error('No se pudieron revisar los vencimientos', error),
+        );
     }, MINUTO_MS);
     this.temporizador.unref();
   }
@@ -97,6 +103,29 @@ export class ToleranciaService
       if (cambio.affected !== 1) return false;
 
       await this.reservas.liberar(id, manager);
+
+      const { motivo_cancelacion, folio } = await manager
+        .getRepository(SolicitudPrestamo)
+        .findOneOrFail({ where: { id_solicitud: id } });
+      await this.auditoria.registrar(
+        {
+          origen: 'CANCELACION_TOLERANCIA',
+          idUsuario: null,
+          idSolicitud: id,
+          evaluacion: {
+            sujeto: { sistema: 'MOTPI' },
+            accion: 'CANCELAR_PAPELETA',
+            recurso: { folio },
+            contexto: { ahora },
+          },
+          // La cancelación automática está permitida; se justifica con el motivo.
+          resultado: {
+            decision: 'PERMITIDO',
+            justificacion: motivo_cancelacion!,
+          },
+        },
+        manager,
+      );
       return true;
     });
   }

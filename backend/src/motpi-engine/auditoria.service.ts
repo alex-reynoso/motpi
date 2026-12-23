@@ -10,7 +10,12 @@ export type OrigenEvaluacion =
   | 'ENVIO_PAPELETA'
   | 'MODIFICACION_PAPELETA'
   | 'REVISION_DOCENTE'
-  | 'ENTREGA_PAPELETA';
+  | 'PREPARACION_PAPELETA'
+  | 'ENTREGA_PAPELETA'
+  | 'CANCELACION_TOLERANCIA'
+  | 'REGISTRO_HUELLA'
+  | 'DEVOLUCION_MATERIAL'
+  | 'LIQUIDACION_ADEUDO';
 
 export interface RegistroAuditoria {
   origen: OrigenEvaluacion;

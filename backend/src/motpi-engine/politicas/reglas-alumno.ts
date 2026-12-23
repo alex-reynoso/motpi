@@ -243,7 +243,7 @@ const estadoEntregable: ReglaPapeleta = {
 /** Libera el material apartado para que otras personas puedan usarlo. */
 const toleranciaEntrega: ReglaPapeleta = {
   codigo: 'TOLERANCIA_15_MIN',
-  acciones: ['RECIBIR_PAPELETA', 'REVISAR_PAPELETA'],
+  acciones: ['RECIBIR_PAPELETA', 'REVISAR_PAPELETA', 'PREPARAR_PAPELETA'],
   evaluar: ({ contexto }) => {
     const limite =
       contexto.fechaEntrega.getTime() + TOLERANCIA_ENTREGA_MINUTOS * MINUTO_MS;

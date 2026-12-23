@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -11,14 +12,21 @@ import {
 import { Usuario } from '../../usuarios/entities/usuarios.entity';
 import { DetallePapeleta } from './detalle-papeleta.entity';
 
-export type TipoAdeudo = 'LIMPIEZA' | 'DANO' | 'PERDIDA';
+export type TipoAdeudo = 'LIMPIEZA' | 'DANO' | 'PERDIDA' | 'NO_DEVUELTO';
 
 /**
- * Adeudo por material no consumible sucio, dañado o perdido.
- * El retraso no se guarda: se calcula de la fecha límite del préstamo.
+ * Adeudo por material no consumible. `NO_DEVUELTO` se genera al vencer el plazo
+ * y se cierra con la devolución; los demás nacen al revisar el material.
  */
 @Entity('adeudos')
-@Check('CHK_adeudo_tipo', `"tipo" IN ('LIMPIEZA', 'DANO', 'PERDIDA')`)
+@Check(
+  'CHK_adeudo_tipo',
+  `"tipo" IN ('LIMPIEZA', 'DANO', 'PERDIDA', 'NO_DEVUELTO')`,
+)
+@Index('UQ_adeudo_no_devuelto', ['detalle'], {
+  unique: true,
+  where: `"tipo" = 'NO_DEVUELTO'`,
+})
 @Check('CHK_adeudo_estado', `"estado" IN ('PENDIENTE', 'LIQUIDADO')`)
 @Check('CHK_adeudo_cantidad', `"cantidad" > 0`)
 export class Adeudo {
@@ -56,4 +64,15 @@ export class Adeudo {
 
   @Column({ type: 'timestamptz', nullable: true })
   fecha_liquidacion: Date | null;
+
+  /** Encargado que lo dio por saldado; nulo si se cerró con la devolución. */
+  @ManyToOne(() => Usuario, { nullable: true })
+  @JoinColumn({
+    name: 'id_liquido',
+    foreignKeyConstraintName: 'FK_adeudo_liquido',
+  })
+  liquido: Usuario | null;
+
+  @Column({ type: 'text', nullable: true })
+  nota_liquidacion: string | null;
 }

@@ -4,7 +4,6 @@ import {
   JoinColumn,
   ManyToOne,
   OneToMany,
-  OneToOne,
   PrimaryGeneratedColumn,
   Check,
   Unique,
@@ -74,6 +73,6 @@ export class DetallePapeleta {
   @OneToMany(() => AsignacionLote, (a) => a.detalle)
   asignaciones: AsignacionLote[];
 
-  @OneToOne(() => DevolucionDetalle, (d) => d.detalle)
-  devolucion: DevolucionDetalle | null;
+  @OneToMany(() => DevolucionDetalle, (d) => d.detalle)
+  devoluciones: DevolucionDetalle[];
 }

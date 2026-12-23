@@ -4,7 +4,6 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
-  IsEnum,
   IsIn,
   IsInt,
   IsISO8601,
@@ -14,13 +13,12 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-
-import { CondicionDevolucion } from '../entities/devolucion-detalle.entity';
 
 export class ArticuloPapeletaDto {
   @IsIn(['REACTIVO', 'MATERIAL'])
@@ -81,29 +79,53 @@ export class EntregarPapeletaDto {
   simularHuellaValida?: boolean;
 }
 
+export class VerificarTokenDto {
+  @IsJWT()
+  token: string;
+}
+
+/** Piezas de un renglón, separadas según la revisión del encargado. */
 export class DevolucionArticuloDto {
   @IsUUID()
   idDetalle: string;
 
-  @IsEnum(CondicionDevolucion)
-  condicion: CondicionDevolucion;
-
-  /** Piezas sucias, dañadas o perdidas. Si se omite, son todas. */
-  @IsOptional()
   @IsInt()
-  @Min(1)
-  cantidadAfectada?: number;
+  @Min(0)
+  buenas: number;
 
+  @IsInt()
+  @Min(0)
+  sucias: number;
+
+  @IsInt()
+  @Min(0)
+  danadas: number;
+
+  @IsInt()
+  @Min(0)
+  perdidas: number;
+
+  /** Obligatorias si hay daños o pérdidas: explican el adeudo. */
   @IsOptional()
   @IsString()
   @MaxLength(500)
   observaciones?: string;
 }
 
+/** Puede incluir solo una parte: lo demás queda pendiente. */
 export class DevolverPapeletaDto {
   @IsArray()
   @ArrayNotEmpty()
+  @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => DevolucionArticuloDto)
   articulos: DevolucionArticuloDto[];
+}
+
+export class LiquidarAdeudoDto {
+  /** Cómo se saldó: limpieza, reparación o reposición. */
+  @IsString()
+  @Matches(/\S/, { message: 'Indica cómo se saldó el adeudo.' })
+  @MaxLength(500)
+  nota: string;
 }

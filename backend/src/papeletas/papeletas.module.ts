@@ -13,6 +13,7 @@ import { AsignacionLote } from './entities/asignacion-lote.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
 import { DevolucionDetalle } from './entities/devolucion-detalle.entity';
 import { DocenteController } from './docente.controller';
+import { DevolucionesService } from './devoluciones.service';
 import { DocenteService } from './docente.service';
 import { VerificacionBiometrica } from './entities/verificacion-biometrica.entity';
 import { InventarioSoloLecturaGuard } from './guards/inventario-solo-lectura.guard';
@@ -23,6 +24,7 @@ import { PapeletasService } from './papeletas.service';
 import { ReservasService } from './reservas.service';
 import { RevisionService } from './revision.service';
 import { ToleranciaService } from './tolerancia.service';
+import { VencimientosService } from './vencimientos.service';
 
 @Module({
   imports: [
@@ -48,12 +50,16 @@ import { ToleranciaService } from './tolerancia.service';
     AdeudosService,
     AlumnoService,
     CatalogoService,
+
+    DevolucionesService,
     DocenteService,
     ReservasService,
     RevisionService,
     OperacionPapeletasService,
     PapeletasService,
+
     ToleranciaService,
+    VencimientosService,
     // Sustituir aquí al conectar un lector físico.
     { provide: LectorHuella, useClass: LectorHuellaSimulado },
   ],

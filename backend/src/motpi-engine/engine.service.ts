@@ -9,13 +9,14 @@ import {
 
 import { normalizarRol } from '../auth/roles';
 import { REGLAS_ALUMNO } from './politicas/reglas-alumno';
+import { REGLAS_ALMACEN } from './politicas/reglas-almacen';
 import { REGLAS_DOCENTE } from './politicas/reglas-docente';
 import type {
   EvaluacionPapeleta,
   ResultadoPapeleta,
 } from './politicas/tipos';
 
-const REGLAS = [...REGLAS_ALUMNO, ...REGLAS_DOCENTE];
+const REGLAS = [...REGLAS_ALUMNO, ...REGLAS_DOCENTE, ...REGLAS_ALMACEN];
 
 export type Decision = 'PERMITIDO' | 'DENEGADO';
 

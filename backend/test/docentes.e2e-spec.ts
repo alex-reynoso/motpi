@@ -4,7 +4,14 @@ import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 
-import { HORA, entrar, entregaValida, iniciarApp, terminarApp } from './ayudas';
+import {
+  HORA,
+  entrar,
+  entregaValida,
+  iniciarApp,
+  terminarApp,
+  revisado,
+} from './ayudas';
 
 type Cliente = Awaited<ReturnType<typeof entrar>>;
 
@@ -194,7 +201,7 @@ describe('Rol DOCENTE (e2e con PostgreSQL)', () => {
       ).id;
       await encargado
         .post(`almacen/papeletas/${p.id}/devolver`, {
-          articulos: [{ idDetalle: detalle, condicion: 'SUCIO' }],
+          articulos: [revisado(detalle, { sucias: 1 })],
         })
         .expect(200);
       const adeudos = (await docente.get('docente/adeudos')).body;
@@ -252,7 +259,7 @@ describe('Rol DOCENTE (e2e con PostgreSQL)', () => {
       expect(p.token).toBeNull();
       expect(await disponible('Matraz')).toBe(antes - 2);
       await tecnologo.get(`alumno/papeletas/${p.id}/comprobante`).expect(400);
-      await encargado.post(`almacen/papeletas/${p.id}/preparar`).expect(400);
+      await encargado.post(`almacen/papeletas/${p.id}/preparar`).expect(422);
 
       const { papeletas } = (await docente.get('docente/revisiones')).body;
       const vista = papeletas.find((x: { id: string }) => x.id === p.id);

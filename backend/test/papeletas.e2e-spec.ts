@@ -6,7 +6,14 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 
-import { HORA, entrar, entregaValida, iniciarApp, terminarApp } from './ayudas';
+import {
+  HORA,
+  entrar,
+  entregaValida,
+  iniciarApp,
+  terminarApp,
+  revisado,
+} from './ayudas';
 
 describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
   let app: INestApplication<App>;
@@ -281,19 +288,13 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
         .id;
     await como(encargado)
       .post(`almacen/papeletas/${p.id}/devolver`, {
-        articulos: [{ idDetalle: detalle('Bureta'), condicion: 'BUENO' }],
-      })
-      .expect(400);
-    await como(encargado)
-      .post(`almacen/papeletas/${p.id}/devolver`, {
         articulos: [
-          {
-            idDetalle: detalle('Bureta'),
-            condicion: 'DANADO',
-            cantidadAfectada: 1,
+          revisado(detalle('Bureta'), {
+            buenas: 1,
+            danadas: 1,
             observaciones: 'Punta rota',
-          },
-          { idDetalle: detalle('Vaso'), condicion: 'BUENO' },
+          }),
+          revisado(detalle('Vaso'), { buenas: 3 }),
         ],
       })
       .expect(200);
@@ -311,11 +312,11 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
       folio: p.folio,
     });
     await como(encargado)
-      .post(`almacen/adeudos/${adeudos[0].id}/liquidar`)
+      .post(`almacen/adeudos/${adeudos[0].id}/liquidar`, { nota: 'Repuesta' })
       .expect(200);
     await como(encargado)
-      .post(`almacen/adeudos/${adeudos[0].id}/liquidar`)
-      .expect(400);
+      .post(`almacen/adeudos/${adeudos[0].id}/liquidar`, { nota: 'Otra vez' })
+      .expect(422);
     expect(await disponible('Bureta')).toBe(8);
   });
 
@@ -398,33 +399,6 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
       papeleta(3, [pedir('Matraz', 1)], entregaValida('16:00')),
     );
     expect(reintento.body.papeleta.estado).toBe('AUTORIZADA');
-  });
-
-  it('marca como retraso un préstamo vencido', async () => {
-    const inmediata = await como(ingeniero)
-      .post(
-        'alumno/papeletas',
-        papeleta(4, [pedir('Matraz', 1)], entregaValida('16:00')),
-      )
-      .expect(201);
-    const { id } = inmediata.body.papeleta;
-    const { jwt } = (
-      await como(ingeniero).get(`alumno/papeletas/${id}/comprobante`)
-    ).body;
-    await como(encargado)
-      .post('almacen/papeletas/entregar', { token: jwt })
-      .expect(200);
-    expect((await como(ingeniero).get('alumno/adeudos')).body.pendientes).toBe(
-      0,
-    );
-
-    await db.query(
-      `UPDATE prestamos SET fecha_entrega = fecha_entrega - interval '5 days',
-         fecha_devolucion_prevista = fecha_devolucion_prevista - interval '5 days' WHERE id_solicitud = $1`,
-      [id],
-    );
-    const { adeudos } = (await como(ingeniero).get('alumno/adeudos')).body;
-    expect(adeudos[0].tipo).toBe('RETRASO');
   });
 
   it('rechaza cantidades y artículos inválidos', async () => {

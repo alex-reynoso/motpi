@@ -6,7 +6,10 @@ export type AccionPapeleta =
   | 'SOLICITAR_PAPELETA'
   | 'MODIFICAR_PAPELETA'
   | 'REVISAR_PAPELETA'
-  | 'RECIBIR_PAPELETA';
+  | 'RECIBIR_PAPELETA'
+  | 'PREPARAR_PAPELETA'
+  | 'DEVOLVER_MATERIAL'
+  | 'LIQUIDAR_ADEUDO';
 
 /** Quién pide. */
 export interface SujetoPapeleta {
@@ -26,6 +29,7 @@ export interface ArticuloPapeleta {
   cantidadDisponible: number;
   soloDocente: boolean;
   entregaInmediata: boolean;
+  consumible?: boolean;
 }
 
 /** En qué circunstancias lo pide. */
@@ -43,6 +47,10 @@ export interface ContextoPapeleta {
   practicaImpartida?: boolean;
   /** Solo en la revisión: es el docente elegido por el alumno. */
   esDocenteResponsable?: boolean;
+  /** Solo en operaciones del almacén. */
+  prestamoActivo?: boolean;
+  tipoAdeudo?: string;
+  estadoAdeudo?: string;
   /** Solo se conoce en la entrega. */
   identidadVerificada?: boolean;
 }
