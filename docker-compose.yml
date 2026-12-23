@@ -1,14 +1,27 @@
 services:
-  postgres: 
+  postgres:
     image: postgres:17-alpine
     container_name: motpi-postgres
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: motpi_user
-      POSTGRES_PASSWORD: motpi_dev_password
-      POSTGRES_DB: motpi_db
+    # Única fuente de credenciales: las DB_* del backend.
+    env_file:
+      - ./backend/.env
+    # La imagen espera POSTGRES_*. Se traducen aquí para no repetirlas en el .env.
+    # "$$" es un "$" literal: lo resuelve el contenedor, no Docker Compose.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        export POSTGRES_USER="$$DB_USERNAME"
+        export POSTGRES_PASSWORD="$$DB_PASSWORD"
+        export POSTGRES_DB="$$DB_DATABASE"
+        exec docker-entrypoint.sh "$$@"
+      - postgres-motpi
+    command: ["postgres"]
     ports:
       - "5432:5432"
+    # Las credenciales solo se aplican al crear el volumen. Para cambiarlas:
+    # docker compose down -v (borra los datos) y docker compose up -d.
     volumes:
       - motpi_data:/var/lib/postgresql/data
 
