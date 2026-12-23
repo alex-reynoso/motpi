@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { MaterialesModule } from '../materiales/materiales.module';
@@ -11,6 +12,7 @@ import { AsignacionLote } from './entities/asignacion-lote.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
 import { DevolucionDetalle } from './entities/devolucion-detalle.entity';
 import { VerificacionBiometrica } from './entities/verificacion-biometrica.entity';
+import { InventarioSoloLecturaGuard } from './guards/inventario-solo-lectura.guard';
 import { LectorHuella, LectorHuellaSimulado } from './lector-huella';
 import { OperacionPapeletasController } from './operacion.controller';
 import { OperacionPapeletasService } from './operacion.service';
@@ -31,6 +33,8 @@ import { ToleranciaService } from './tolerancia.service';
   ],
   controllers: [AlumnoController, OperacionPapeletasController],
   providers: [
+    // Se ejecuta después de los guards de AuthModule, que identifican al usuario.
+    { provide: APP_GUARD, useClass: InventarioSoloLecturaGuard },
     AlumnoService,
     CatalogoService,
     OperacionPapeletasService,

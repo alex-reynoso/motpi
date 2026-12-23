@@ -34,6 +34,13 @@ import { PapeletasModule } from './papeletas/papeletas.module';
         database: configService.get<string>('DB_DATABASE'),
         autoLoadEntities: true,
         synchronize: false,
+        // En desarrollo aplica las migraciones pendientes al arrancar, para que
+        // el código nunca corra sobre un esquema anterior. En producción se
+        // ejecutan aparte, con `npm run migration:run`.
+        migrations: [__dirname + '/migrations/*{.ts,.js}'],
+        migrationsTableName: 'migraciones',
+        migrationsRun:
+          configService.get<string>('NODE_ENV') === 'development',
       }),
     }),
 

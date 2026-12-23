@@ -5,6 +5,9 @@ export type MetodoAsignacion = 'FIFO' | 'FEFO';
 /**
  * Lotes utilizables, en el orden en que deben consumirse.
  *
+ * Mismo criterio que `LotesService.recomendar`, como función pura para poder
+ * usarla dentro de la transacción que aparta existencias.
+ *
  * - FIFO/PEPS: primero el que entró antes.
  * - FEFO: primero el que caduca antes; los que no caducan van al final.
  *

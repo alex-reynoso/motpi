@@ -133,6 +133,9 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
     await como(tecnologo).post('reactivos', { nombre: 'X' }).expect(403);
     await como(tecnologo).post('lotes', {}).expect(403);
     await como(tecnologo).post('pesajes', {}).expect(403);
+    // Leer sigue permitido y los demás roles conservan su acceso original.
+    await como(tecnologo).get('reactivos').expect(200);
+    await como(encargado).post('pesajes', {}).expect(400);
     await request(app.getHttpServer())
       .get('/api/v1/alumno/catalogo')
       .expect(401);

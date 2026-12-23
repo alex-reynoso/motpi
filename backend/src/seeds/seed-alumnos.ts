@@ -7,7 +7,7 @@ import dataSource from '../data-source';
  * Datos de demostración del rol Alumno.
  *
  * Es idempotente: puede ejecutarse varias veces y no sobrescribe registros
- * existentes. Uso: `npm run seed` (después de `npm run migration:run`).
+ * existentes, salvo la contraseña de las propias cuentas demo. Uso: `npm run seed` (después de `npm run migration:run`).
  */
 
 /** Contraseña de todas las cuentas demo; cambiar con SEED_DEMO_PASSWORD. */
@@ -60,6 +60,13 @@ const USUARIOS = [
     apellido: 'Demo Docente',
     rol: 'DOCENTE',
     matricula: 'DEMO-D002',
+  },
+  {
+    correo: 'administrador@motpi.test',
+    nombre: 'Ada',
+    apellido: 'Demo Administradora',
+    rol: 'ADMINISTRADOR_SISTEMA',
+    matricula: 'DEMO-A001',
   },
   {
     correo: 'encargado@motpi.test',
@@ -371,6 +378,12 @@ async function sembrarUsuarios(m: EntityManager) {
         u.biometria ?? false,
         u.rol,
       ],
+    );
+    // Permite cambiar SEED_DEMO_PASSWORD y repetir el seed. La matrícula DEMO-
+    // evita tocar una cuenta real que ya usara ese correo.
+    await m.query(
+      `UPDATE usuarios SET password_hash = $1 WHERE correo = $2 AND matricula = $3`,
+      [passwordHash, u.correo, u.matricula],
     );
   }
 }
