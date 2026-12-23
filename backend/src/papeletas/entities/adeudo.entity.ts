@@ -5,6 +5,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Check,
 } from 'typeorm';
 
 import { Usuario } from '../../usuarios/entities/usuarios.entity';
@@ -17,16 +18,25 @@ export type TipoAdeudo = 'LIMPIEZA' | 'DANO' | 'PERDIDA';
  * El retraso no se guarda: se calcula de la fecha límite del préstamo.
  */
 @Entity('adeudos')
+@Check('CHK_adeudo_tipo', `"tipo" IN ('LIMPIEZA', 'DANO', 'PERDIDA')`)
+@Check('CHK_adeudo_estado', `"estado" IN ('PENDIENTE', 'LIQUIDADO')`)
+@Check('CHK_adeudo_cantidad', `"cantidad" > 0`)
 export class Adeudo {
   @PrimaryGeneratedColumn('uuid', { name: 'id_adeudo' })
   id_adeudo: string;
 
   @ManyToOne(() => Usuario, { nullable: false })
-  @JoinColumn({ name: 'id_usuario' })
+  @JoinColumn({
+    name: 'id_usuario',
+    foreignKeyConstraintName: 'FK_adeudo_usuario',
+  })
   usuario: Usuario;
 
   @ManyToOne(() => DetallePapeleta, { nullable: false })
-  @JoinColumn({ name: 'id_detalle' })
+  @JoinColumn({
+    name: 'id_detalle',
+    foreignKeyConstraintName: 'FK_adeudo_detalle',
+  })
   detalle: DetallePapeleta;
 
   @Column({ type: 'varchar', length: 15 })

@@ -33,10 +33,12 @@ import { PapeletasModule } from './papeletas/papeletas.module';
         password: configService.get<string>('DB_PASSWORD'),
         database: configService.get<string>('DB_DATABASE'),
         autoLoadEntities: true,
-        synchronize: false,
-        // En desarrollo aplica las migraciones pendientes al arrancar, para que
-        // el código nunca corra sobre un esquema anterior. En producción se
-        // ejecutan aparte, con `npm run migration:run`.
+        // Ajusta las tablas a las entidades en cada arranque. Puede borrar
+        // columnas con datos: poner DB_SYNCHRONIZE=false antes de producción.
+        synchronize: configService.get<string>('DB_SYNCHRONIZE') !== 'false',
+        // Las migraciones corren antes de sincronizar. Crean lo que las entidades
+        // no pueden declarar: extensión uuid, folio y trigger de inmutabilidad.
+        // En producción se ejecutan aparte, con `npm run migration:run`.
         migrations: [__dirname + '/migrations/*{.ts,.js}'],
         migrationsTableName: 'migraciones',
         migrationsRun:

@@ -59,7 +59,7 @@ export class CrearModuloAlumnos1797981000000 implements MigrationInterface {
         ADD COLUMN "entregaInmediata" boolean NOT NULL DEFAULT false,
         ADD COLUMN "metodoAsignacion" varchar(4) NOT NULL DEFAULT 'FEFO',
         ADD COLUMN "codigoQr" varchar(40) NOT NULL DEFAULT
-          ('REA-' || upper(substr(replace(uuid_generate_v4()::text, '-', ''), 1, 12))),
+          concat('REA-', upper(substr(encode(uuid_send(uuid_generate_v4()), 'hex'), 1, 12))),
         ADD CONSTRAINT "UQ_reactivos_codigo_qr" UNIQUE ("codigoQr"),
         ADD CONSTRAINT "CHK_reactivos_metodo"
           CHECK ("metodoAsignacion" IN ('FIFO', 'FEFO')),
@@ -85,7 +85,7 @@ export class CrearModuloAlumnos1797981000000 implements MigrationInterface {
         "entrega_inmediata" boolean NOT NULL DEFAULT false,
         "horas_maximas_prestamo" integer NOT NULL DEFAULT 72,
         "codigo_qr" varchar(40) NOT NULL DEFAULT
-          ('MAT-' || upper(substr(replace(uuid_generate_v4()::text, '-', ''), 1, 12))),
+          concat('MAT-', upper(substr(encode(uuid_send(uuid_generate_v4()), 'hex'), 1, 12))),
         "activo" boolean NOT NULL DEFAULT true,
         "fecha_registro" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_materiales" PRIMARY KEY ("id_material"),

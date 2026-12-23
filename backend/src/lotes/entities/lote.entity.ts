@@ -13,8 +13,11 @@ export class Lote {
   @PrimaryGeneratedColumn('uuid', { name: 'id_lote' })
   id: string;
 
-  @ManyToOne(() => Reactivo, { nullable: false })
-  @JoinColumn({ name: 'id_reactivo' })
+  @ManyToOne(() => Reactivo, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'id_reactivo',
+    foreignKeyConstraintName: 'FK_lotes_reactivos',
+  })
   reactivo: Reactivo;
 
   @Column({ type: 'varchar', length: 80, unique: true })

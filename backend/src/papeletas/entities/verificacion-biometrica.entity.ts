@@ -19,7 +19,10 @@ export class VerificacionBiometrica {
   id_verificacion: string;
 
   @ManyToOne(() => SolicitudPrestamo, { nullable: false })
-  @JoinColumn({ name: 'id_solicitud' })
+  @JoinColumn({
+    name: 'id_solicitud',
+    foreignKeyConstraintName: 'FK_verificacion_solicitud',
+  })
   solicitud: SolicitudPrestamo;
 
   @Column({ type: 'varchar', length: 30 })

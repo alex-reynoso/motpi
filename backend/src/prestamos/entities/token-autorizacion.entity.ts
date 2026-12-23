@@ -5,11 +5,13 @@ import {
   CreateDateColumn,
   OneToOne,
   JoinColumn,
+  Check,
 } from 'typeorm';
 
 import { SolicitudPrestamo } from './solicitud-prestamo.entity';
 
 @Entity('tokens_autorizacion')
+@Check('CHK_estado_token', `"estado" IN ('ISSUED', 'CONSUMED', 'REVOKED')`)
 export class TokenAutorizacion {
   @PrimaryColumn({ type: 'uuid' })
   jti: string;
@@ -32,6 +34,9 @@ export class TokenAutorizacion {
   fecha_consumo: Date | null;
 
   @OneToOne(() => SolicitudPrestamo, { nullable: false })
-  @JoinColumn({ name: 'id_solicitud' })
+  @JoinColumn({
+    name: 'id_solicitud',
+    foreignKeyConstraintName: 'FK_token_solicitud',
+  })
   solicitud: SolicitudPrestamo;
 }

@@ -6,6 +6,8 @@ import {
   ManyToOne,
   OneToMany,
   JoinColumn,
+  Check,
+  Index,
 } from 'typeorm';
 
 import { Practica } from '../../academico/entities/practicas.entity';
@@ -25,6 +27,15 @@ export enum EstadoSolicitud {
 }
 
 @Entity('solicitudes_prestamo')
+@Check('CHK_solicitud_tipo', `"tipo" IN ('EQUIPO', 'PAPELETA')`)
+@Check('CHK_papeleta_completa', `"tipo" = 'EQUIPO' OR ("folio" IS NOT NULL AND "id_practica" IS NOT NULL AND "id_docente" IS NOT NULL AND "fecha_entrega_programada" IS NOT NULL AND "fecha_limite_tolerancia" IS NOT NULL)`)
+@Index('UQ_papeleta_vigente_por_practica', ['usuario', 'practica'], {
+  unique: true,
+  where: `"tipo" = 'PAPELETA' AND "estado" NOT IN ('DENEGADA', 'CANCELADA', 'CANCELADA_TOLERANCIA')`,
+})
+@Index('IDX_papeleta_tolerancia', ['fecha_limite_tolerancia'], {
+  where: `"tipo" = 'PAPELETA' AND "estado" IN ('AUTORIZADA', 'EN_PREPARACION')`,
+})
 export class SolicitudPrestamo {
   @PrimaryGeneratedColumn('uuid', { name: 'id_solicitud' })
   id_solicitud: string;
@@ -43,7 +54,10 @@ export class SolicitudPrestamo {
   estado: string;
 
   @ManyToOne(() => Usuario, { nullable: false })
-  @JoinColumn({ name: 'id_usuario' })
+  @JoinColumn({
+    name: 'id_usuario',
+    foreignKeyConstraintName: 'FK_solicitud_usuario',
+  })
   usuario: Usuario;
 
   // --- Campos propios de la papeleta (tipo = 'PAPELETA') ---
@@ -55,11 +69,17 @@ export class SolicitudPrestamo {
   folio: string | null;
 
   @ManyToOne(() => Practica, { nullable: true })
-  @JoinColumn({ name: 'id_practica' })
+  @JoinColumn({
+    name: 'id_practica',
+    foreignKeyConstraintName: 'FK_solicitud_practica',
+  })
   practica: Practica | null;
 
   @ManyToOne(() => Usuario, { nullable: true })
-  @JoinColumn({ name: 'id_docente' })
+  @JoinColumn({
+    name: 'id_docente',
+    foreignKeyConstraintName: 'FK_solicitud_docente',
+  })
   docente: Usuario | null;
 
   @Column({ type: 'boolean', default: false })

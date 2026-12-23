@@ -3,9 +3,12 @@ import {
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
+  Check,
 } from 'typeorm';
 
 @Entity('reactivos')
+@Check('CHK_reactivos_metodo', `"metodoAsignacion" IN ('FIFO', 'FEFO')`)
+@Check('CHK_reactivos_ghs', `"pictogramasGhs" <@ ARRAY['GHS01','GHS02','GHS03','GHS04','GHS05','GHS06','GHS07','GHS08','GHS09']::text[]`)
 export class Reactivo {
   @PrimaryGeneratedColumn('uuid', { name: 'id_reactivo' })
   id: string;
@@ -60,7 +63,13 @@ export class Reactivo {
   metodoAsignacion: 'FIFO' | 'FEFO';
 
   /** La BD lo genera si no se indica. */
-  @Column({ type: 'varchar', length: 40, unique: true })
+  @Column({
+    type: 'varchar',
+    length: 40,
+    unique: true,
+    default: () =>
+      `concat('REA-', upper(substr(encode(uuid_send(uuid_generate_v4()), 'hex'), 1, 12)))`,
+  })
   codigoQr: string;
 
   @Column({ type: 'boolean', default: true })

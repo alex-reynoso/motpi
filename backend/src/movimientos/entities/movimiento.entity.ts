@@ -13,8 +13,11 @@ export class Movimiento {
   @PrimaryGeneratedColumn('uuid', { name: 'id_movimiento' })
   id: string;
 
-  @ManyToOne(() => Lote, { nullable: false })
-  @JoinColumn({ name: 'id_lote' })
+  @ManyToOne(() => Lote, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'id_lote',
+    foreignKeyConstraintName: 'FK_movimientos_lotes',
+  })
   lote: Lote;
 
   @Column({ type: 'varchar', length: 30 })

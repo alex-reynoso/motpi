@@ -7,11 +7,14 @@ import {
   OneToMany,
   JoinColumn,
   CreateDateColumn,
+  Check,
 } from 'typeorm';
 import { Rol } from './roles.entity';
 import { Laboratorio } from '../../laboratorios/entities/laboratorios.entity';
 
 @Entity('usuarios')
+@Check('CHK_condicion_academica', `"condicion_academica" IS NULL OR "condicion_academica" IN ('REGULAR', 'IRREGULAR')`)
+@Check('CHK_nivel_carrera', `"nivel_carrera" IS NULL OR "nivel_carrera" IN ('TECNOLOGO', 'INGENIERO')`)
 export class Usuario {
   @PrimaryGeneratedColumn('uuid', { name: 'id_usuario' })
   id_usuario: string;

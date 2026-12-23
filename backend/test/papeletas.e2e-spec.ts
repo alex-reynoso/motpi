@@ -111,6 +111,22 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
 
   afterAll(() => app?.close());
 
+  it('sincroniza las tablas sin perder índices, CHECK ni valores por defecto', async () => {
+    // La aplicación ya sincronizó al arrancar: no debe quedar nada por cambiar.
+    const cambios = await db.driver.createSchemaBuilder().log();
+    expect(cambios.upQueries.map((q) => q.query)).toEqual([]);
+    expect(
+      await contar(
+        "pg_indexes WHERE indexname = 'UQ_papeleta_vigente_por_practica' AND indexdef LIKE '%WHERE%'",
+      ),
+    ).toBe(1);
+    expect(
+      await contar(
+        "pg_trigger WHERE tgname = 'TRG_detalle_papeleta_inmutable'",
+      ),
+    ).toBe(1);
+  });
+
   it('incluye jti en la sesión y expone el perfil académico', async () => {
     const datos = JSON.parse(
       Buffer.from(tecnologo.split('.')[1], 'base64url').toString(),

@@ -24,6 +24,9 @@ export class DecisionMotpi {
   fecha_evaluacion: Date;
 
   @ManyToOne(() => SolicitudPrestamo, { nullable: false })
-  @JoinColumn({ name: 'id_solicitud' })
+  @JoinColumn({
+    name: 'id_solicitud',
+    foreignKeyConstraintName: 'FK_decision_solicitud',
+  })
   solicitud: SolicitudPrestamo;
 }

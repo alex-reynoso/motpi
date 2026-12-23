@@ -13,8 +13,11 @@ export class Pesaje {
   @PrimaryGeneratedColumn('uuid', { name: 'id_pesaje' })
   id: string;
 
-  @ManyToOne(() => Lote, { nullable: false })
-  @JoinColumn({ name: 'id_lote' })
+  @ManyToOne(() => Lote, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'id_lote',
+    foreignKeyConstraintName: 'FK_pesajes_lotes',
+  })
   lote: Lote;
 
   @Column({ type: 'decimal', precision: 12, scale: 3 })

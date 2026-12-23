@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   Entity,
   PrimaryGeneratedColumn,
+  Check,
 } from 'typeorm';
 
 /**
@@ -13,6 +14,11 @@ import {
  * con adeudo; `existencia_disponible`, solo las que pueden solicitarse.
  */
 @Entity('materiales')
+@Check(
+  'CHK_materiales_existencia',
+  `"existencia_disponible" >= 0 AND "existencia_total" >= "existencia_disponible"`,
+)
+@Check('CHK_materiales_horas', `"horas_maximas_prestamo" BETWEEN 1 AND 72`)
 export class Material {
   @PrimaryGeneratedColumn('uuid', { name: 'id_material' })
   id_material: string;
@@ -50,7 +56,13 @@ export class Material {
   @Column({ type: 'integer', default: 72 })
   horas_maximas_prestamo: number;
 
-  @Column({ type: 'varchar', length: 40, unique: true })
+  @Column({
+    type: 'varchar',
+    length: 40,
+    unique: true,
+    default: () =>
+      `concat('MAT-', upper(substr(encode(uuid_send(uuid_generate_v4()), 'hex'), 1, 12)))`,
+  })
   codigo_qr: string;
 
   @Column({ type: 'boolean', default: true })
