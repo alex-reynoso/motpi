@@ -32,7 +32,7 @@ export default function Historial({ api }: { api: ApiAlmacen }) {
                   <thead>
                     <tr>
                       <th>Papeleta</th><th>Persona</th><th>Material</th>
-                      <th>Cantidad</th><th>Devuelto</th><th>Revisión</th>
+                      <th>Cantidad</th><th>Entrega</th><th>Devolución</th><th>Estado</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -45,7 +45,17 @@ export default function Historial({ api }: { api: ApiAlmacen }) {
                             <td>{p.persona.nombre}</td>
                             <td><strong>{a.nombre}</strong></td>
                             <td>{cantidad(a.cantidad, a.unidad)}</td>
-                            <td>{fechaHora(p.prestamo!.fechaDevolucion!)}</td>
+                            <td>
+                              {fechaHora(p.prestamo!.fechaEntrega)}
+                              {p.entrego && <small>{p.entrego}</small>}
+                            </td>
+                            <td>
+                              {fechaHora(p.prestamo!.fechaDevolucion!)}
+                              <small>
+                                {/* Una devolución por partes puede tener varios responsables. */}
+                                {[...new Set(a.estados.flatMap((e) => e.recibio ?? []))].join(', ')}
+                              </small>
+                            </td>
                             <td><Condicion articulo={a} /></td>
                           </tr>
                         )),

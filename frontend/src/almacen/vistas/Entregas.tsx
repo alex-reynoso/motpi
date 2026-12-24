@@ -5,7 +5,8 @@ import { Cargable, Estado, Modal } from '../../compartido/componentes/Comunes'
 import { cantidad, fechaHora, tiempoRestante } from '../../compartido/formato'
 import type { Consulta } from '../../compartido/hooks'
 import type { PapeletaDePersona } from '../../compartido/tipos'
-import { DatosPersona, MostrarAviso, type Aviso } from '../Compartido'
+import { coincide } from '../busqueda'
+import { Buscador, DatosPersona, MostrarAviso, type Aviso } from '../Compartido'
 
 interface Props {
   api: ApiAlmacen
@@ -28,15 +29,15 @@ function Articulos({ papeleta }: { papeleta: PapeletaDePersona }) {
 }
 
 export default function Entregas({ api, papeletas, onCambio }: Props) {
-  const [codigo, setCodigo] = useState('')
+  const [busqueda, setBusqueda] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
-  /** Comprobante escaneado, en espera de confirmar la entrega. */
-  const [entrega, setEntrega] = useState<{
-    jwt: string
-    papeleta: PapeletaDePersona
-  } | null>(null)
+  const [idEntrega, setIdEntrega] = useState<string | null>(null)
   const [errorEntrega, setErrorEntrega] = useState('')
+
+  // Se toma de la lista para reflejar la huella recién registrada, y para
+  // cerrar el diálogo si la papeleta se cancela mientras está abierto.
+  const entrega = papeletas.datos?.find((p) => p.id === idEntrega)
 
   const ejecutar = async (
     accion: () => Promise<void>,
@@ -51,140 +52,112 @@ export default function Entregas({ api, papeletas, onCambio }: Props) {
       alFallar((error as Error).message)
     } finally {
       setOcupado(false)
+      // También tras un error: pudo cancelarse o entregarse mientras tanto.
+      onCambio()
     }
   }
 
-  const escanear = () =>
+  const entregar = (p: PapeletaDePersona) =>
     ejecutar(async () => {
-      const jwt = codigo.trim()
-      // Se limpia siempre: el lector escribe el siguiente código a continuación.
-      setCodigo('')
-      setEntrega({ jwt, papeleta: await api.verificar(jwt) })
-    })
-
-  const registrarHuella = () =>
-    ejecutar(async () => {
-      await api.registrarHuella(entrega!.papeleta.persona.id)
-      setEntrega({
-        jwt: entrega!.jwt,
-        papeleta: await api.verificar(entrega!.jwt),
-      })
-    }, setErrorEntrega)
-
-  const entregar = () =>
-    ejecutar(async () => {
-      const { nombre } = entrega!.papeleta.persona
-      const r = await api.entregar(entrega!.jwt)
-      setEntrega(null)
+      const r = await api.entregar(p.id)
+      setIdEntrega(null)
       setAviso({
         tono: 'ok',
-        texto: `${r.folio} entregada a ${nombre}. ${
+        texto: `${r.folio} entregada a ${p.persona.nombre}. ${
           r.fechaLimiteDevolucion
             ? `La primera devolución vence el ${fechaHora(r.fechaLimiteDevolucion)}.`
             : 'No hay material por devolver.'
         }`,
       })
-      onCambio()
     }, setErrorEntrega)
-
-  const preparar = (p: PapeletaDePersona) =>
-    ejecutar(async () => {
-      try {
-        await api.preparar(p.id)
-        setAviso({ tono: 'ok', texto: `${p.folio} está en preparación.` })
-      } finally {
-        // También tras un error: pudo cancelarse mientras tanto.
-        onCambio()
-      }
-    })
 
   return (
     <>
       <section className="al-panel al-filtros">
-        <form
-          className="al-escaner"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void escanear()
-          }}
-        >
-          <label>
-            Escanea el QR del comprobante
-            <input
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              autoFocus
-              required
-            />
-          </label>
-          <button type="submit" className="al-boton principal" disabled={ocupado}>
-            Identificar
-          </button>
-        </form>
+        <Buscador valor={busqueda} onCambio={setBusqueda} />
       </section>
 
       <MostrarAviso aviso={aviso} />
 
       <Cargable consulta={papeletas}>
-        {(lista) =>
-          lista.length === 0 ? (
-            <p className="al-panel al-vacio">No hay papeletas por entregar.</p>
-          ) : (
-            lista.map((p) => (
-              <article key={p.id} className="al-panel al-solicitud">
-                <header>
-                  <div>
-                    <h3>{p.persona.nombre}</h3>
-                    <DatosPersona papeleta={p} />
-                  </div>
-                  <Estado valor={p.estado} />
-                </header>
-                <p>
-                  {p.practica.numero}. {p.practica.nombre} ({p.practica.materia}
-                  {p.persona.rol !== 'DOCENTE' && `, ${p.docente}`})
-                </p>
-                <p>
-                  Entrega: <strong>{fechaHora(p.fechaEntrega)}</strong>,{' '}
-                  {tiempoRestante(p.fechaEntrega)}.
-                  {p.entregaInmediata && ' Entrega inmediata.'}
-                </p>
-                <Articulos papeleta={p} />
-                {p.estado === 'AUTORIZADA' && (
-                  <div className="al-acciones">
-                    <button
-                      type="button"
-                      className="al-boton"
-                      disabled={ocupado}
-                      onClick={() => void preparar(p)}
-                    >
-                      Pasar a preparación
-                    </button>
-                  </div>
-                )}
-              </article>
-            ))
+        {(lista) => {
+          const visibles = lista.filter((p) =>
+            coincide(busqueda, p.folio, p.persona),
           )
-        }
+          if (visibles.length === 0) {
+            return (
+              <p className="al-panel al-vacio">
+                {lista.length === 0
+                  ? 'No hay papeletas por entregar.'
+                  : 'Ninguna papeleta coincide con la búsqueda.'}
+              </p>
+            )
+          }
+          return visibles.map((p) => (
+            <article key={p.id} className="al-panel al-solicitud">
+              <header>
+                <div>
+                  <h3>{p.persona.nombre}</h3>
+                  <DatosPersona papeleta={p} />
+                </div>
+                <Estado valor={p.estado} />
+              </header>
+              <p>
+                {p.practica.numero}. {p.practica.nombre} ({p.practica.materia}
+                {p.persona.rol !== 'DOCENTE' && `, ${p.docente}`})
+              </p>
+              <p>
+                Entrega: <strong>{fechaHora(p.fechaEntrega)}</strong>,{' '}
+                {tiempoRestante(p.fechaEntrega)}.
+                {p.entregaInmediata && ' Entrega inmediata.'}
+              </p>
+              <Articulos papeleta={p} />
+              <div className="al-acciones">
+                <button
+                  type="button"
+                  className="al-boton principal"
+                  disabled={ocupado}
+                  onClick={() => {
+                    setErrorEntrega('')
+                    setIdEntrega(p.id)
+                  }}
+                >
+                  Entregar
+                </button>
+                {p.estado === 'AUTORIZADA' && (
+                  <button
+                    type="button"
+                    className="al-boton"
+                    disabled={ocupado}
+                    onClick={() =>
+                      void ejecutar(async () => {
+                        await api.preparar(p.id)
+                        setAviso({ tono: 'ok', texto: `${p.folio} está en preparación.` })
+                      })
+                    }
+                  >
+                    Pasar a preparación
+                  </button>
+                )}
+              </div>
+            </article>
+          ))
+        }}
       </Cargable>
 
       {entrega && (
         <Modal
-          titulo={`Entregar ${entrega.papeleta.folio}`}
-          onCerrar={() => {
-            setEntrega(null)
-            setErrorEntrega('')
-          }}
+          titulo={`Entregar ${entrega.folio}`}
+          onCerrar={() => setIdEntrega(null)}
         >
           <div className="al-resultado">
             <div>
-              <strong>{entrega.papeleta.persona.nombre}</strong>
+              <strong>{entrega.persona.nombre}</strong>
               <br />
-              <DatosPersona papeleta={entrega.papeleta} />
+              <DatosPersona papeleta={entrega} />
             </div>
-            <p>Entrega programada: {fechaHora(entrega.papeleta.fechaEntrega)}</p>
-            <Articulos papeleta={entrega.papeleta} />
+            <p>Entrega programada: {fechaHora(entrega.fechaEntrega)}</p>
+            <Articulos papeleta={entrega} />
             <p className="al-nota">
               Entrega solo al titular y solo lo que aparece en la papeleta. El
               lector de huella está simulado: confirma la identidad con su
@@ -192,12 +165,12 @@ export default function Entregas({ api, papeletas, onCambio }: Props) {
             </p>
             {errorEntrega && <p className="al-aviso error" role="alert">{errorEntrega}</p>}
             <div className="al-acciones">
-              {entrega.papeleta.persona.biometriaRegistrada ? (
+              {entrega.persona.biometriaRegistrada ? (
                 <button
                   type="button"
                   className="al-boton principal"
                   disabled={ocupado}
-                  onClick={() => void entregar()}
+                  onClick={() => void entregar(entrega)}
                 >
                   {ocupado ? 'Entregando…' : 'Verificar huella y entregar'}
                 </button>
@@ -206,7 +179,11 @@ export default function Entregas({ api, papeletas, onCambio }: Props) {
                   type="button"
                   className="al-boton principal"
                   disabled={ocupado}
-                  onClick={() => void registrarHuella()}
+                  onClick={() =>
+                    void ejecutar(async () => {
+                      await api.registrarHuella(entrega.persona.id)
+                    }, setErrorEntrega)
+                  }
                 >
                   Registrar huella
                 </button>

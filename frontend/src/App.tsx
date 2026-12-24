@@ -9,8 +9,10 @@ import {
 
 import './App.css'
 import Login, { type Usuario } from './auth/Login'
-import PortalAlmacen from './almacen/PortalAlmacen'
-import { esRutaAlmacen } from './almacen/rutas'
+import MenuEntregas from './almacen/MenuEntregas'
+import SeccionEntregas from './almacen/SeccionEntregas'
+import { esRutaEntregas } from './almacen/rutas'
+import { useEntregas } from './almacen/useEntregas'
 import PortalAlumno from './alumno/PortalAlumno'
 import { useHash } from './compartido/hooks'
 import PortalDocente from './docente/PortalDocente'
@@ -325,8 +327,6 @@ function App() {
   const [mensajeDevolucion, setMensajeDevolucion] = useState('')
   const [errorDevolucion, setErrorDevolucion] = useState('')
 
-    const hash = useHash()
-
   // -------------------- PERMISOS DE INTERFAZ --------------------
 
   const rol = usuarioSesion?.rol ?? ''
@@ -400,6 +400,20 @@ function App() {
     setCargandoInventario(false)
     setCargandoSolicitudes(false)
   }
+
+  // -------------------- ENTREGA Y DEVOLUCIÓN --------------------
+
+  const hash = useHash()
+  const operaAlmacen = esAdministrador || esEncargado
+  const enEntregas = operaAlmacen && esRutaEntregas(hash)
+  const entregas = useEntregas(operaAlmacen ? tokenSesion : null, cerrarSesion)
+
+  // El navegador no puede ir a una sección del panel mientras está oculto.
+  useEffect(() => {
+    if (operaAlmacen && hash && !enEntregas) {
+      document.getElementById(hash)?.scrollIntoView()
+    }
+  }, [operaAlmacen, hash, enEntregas])
 
   // -------------------- CONSULTA DE INVENTARIO --------------------
 
@@ -775,20 +789,7 @@ function App() {
     )
   }
 
-    if ((esAdministrador || esEncargado) && esRutaAlmacen(hash)) {
-    return (
-      <PortalAlmacen
-        token={tokenSesion}
-        usuario={usuarioSesion}
-        rol={esAdministrador ? 'Administrador' : 'Encargado de almacén'}
-        estilos={estilosInstitucionales}
-        onSalir={cerrarSesion}
-      />
-    )
-  }
-
   // Nombre completo.
-
   const nombreCompleto =
     `${usuarioSesion.nombre} ${usuarioSesion.apellido}`.trim()
 
@@ -812,7 +813,7 @@ function App() {
         <nav>
           <p className="nav-label">MENÚ PRINCIPAL</p>
 
-          <a className="active" href="#dashboard">
+          <a className={enEntregas ? '' : 'active'} href="#dashboard">
             <span className="nav-icon">▦</span>
             <span>Dashboard</span>
           </a>
@@ -826,11 +827,8 @@ function App() {
             </a>
           )}
 
-          {(esAdministrador || esEncargado) && (
-            <a href="#entregas">
-              <span className="nav-icon">⇄</span>
-              <span>Entrega y devolución</span>
-            </a>
+          {operaAlmacen && (
+            <MenuEntregas hash={hash} avisos={entregas.avisos} />
           )}
 
           {puedeAdministrar && (
@@ -875,7 +873,9 @@ function App() {
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <main className="main" id="dashboard">
+      {enEntregas && <SeccionEntregas datos={entregas} />}
+
+      <main className="main" id="dashboard" hidden={enEntregas}>
         <header className="topbar">
           <div>
             <span className="breadcrumb">MOTPI / Dashboard</span>

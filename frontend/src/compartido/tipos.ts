@@ -96,15 +96,17 @@ export interface RenglonPapeleta {
   cantidad: number
   unidad: string
   consumible: boolean
-  fechaLimite: string | null
+  fechaLimiteDevolucion: string | null
   lotes: { codigo: string; fechaCaducidad: string | null; cantidad: number }[]
     /** Piezas sin devolver; siempre cero en los consumibles. */
   pendiente: number
-  devoluciones: {
-    condicion: 'BUENO' | 'SUCIO' | 'DANADO' | 'PERDIDO'
+  /** Estado de las piezas retornables, desde la entrega. */
+  estados: {
+    estado: 'PENDIENTE' | 'DEVUELTO_OK' | 'SIN_LIMPIAR' | 'CON_DAÑO' | 'PERDIDO'
     cantidad: number
     observaciones: string | null
-    fecha: string
+    fecha: string | null
+    recibio: string | null
   }[]
 }
 
@@ -116,6 +118,8 @@ export interface Papeleta {
   fechaEntrega: string
   fechaLimiteTolerancia: string
   fechaEntregaReal: string | null
+  /** Encargado que entregó el material. */
+  entrego: string | null
   fechaCancelacion: string | null
   motivoCancelacion: string | null
   fechaRevision: string | null
@@ -144,8 +148,6 @@ export interface DatosComprobante {
     numeroRegistro: string | null
     carrera: string | null
   }
-  /** Nulo cuando el token ya se usó o se revocó. */
-  jwt: string | null
   fechaEmision: string
 }
 

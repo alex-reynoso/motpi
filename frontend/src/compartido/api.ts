@@ -142,16 +142,12 @@ export function crearApiAlmacen(token: string, alExpirar: () => void) {
     adeudos: () =>
       pedir<{ adeudos: Adeudo[] }>('adeudos').then((r) => r.adeudos),
     preparar: (id: string) => pedir(`papeletas/${id}/preparar`, {}),
-    verificar: (jwt: string) =>
-      pedir<{ papeleta: PapeletaDePersona }>('papeletas/verificar', {
-        token: jwt,
-      }).then((r) => r.papeleta),
     registrarHuella: (idUsuario: string) =>
       pedir(`usuarios/${idUsuario}/huella`, {}),
-    entregar: (jwt: string) =>
+    entregar: (id: string) =>
       pedir<{ folio: string; fechaLimiteDevolucion: string | null }>(
-        'papeletas/entregar',
-        { token: jwt },
+        `papeletas/${id}/entregar`,
+        {},
       ),
     devolver: (id: string, articulos: ArticuloDevuelto[]) =>
       pedir<{

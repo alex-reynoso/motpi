@@ -10,24 +10,24 @@ export function Estado({ valor }: { valor: EstadoPapeleta }) {
 }
 
 const CONDICION = {
-  BUENO: { texto: 'Limpio y completo', tono: 'ok' },
-  SUCIO: { texto: 'Sin limpiar', tono: 'alerta' },
-  DANADO: { texto: 'Dañado', tono: 'error' },
+  PENDIENTE: { texto: 'Pendiente', tono: 'neutro' },
+  DEVUELTO_OK: { texto: 'Limpio y completo', tono: 'ok' },
+  SIN_LIMPIAR: { texto: 'Sin limpiar', tono: 'alerta' },
+  CON_DAÑO: { texto: 'Dañado', tono: 'error' },
   PERDIDO: { texto: 'Perdido', tono: 'error' },
 }
 
-/** Resultado de la revisión de un material devuelto. */
+/** Estado de las piezas de un material prestado. */
 export function Condicion({ articulo: a }: { articulo: RenglonPapeleta }) {
-  if (a.devoluciones.length === 0) return <>Sin revisar</>
   return (
     <span className="al-etiquetas">
-      {a.devoluciones.map((d, i) => (
+      {a.estados.map((d, i) => (
         <span
           key={i}
-          className={`al-etiqueta ${CONDICION[d.condicion].tono}`}
+          className={`al-etiqueta ${CONDICION[d.estado].tono}`}
           title={d.observaciones ?? undefined}
         >
-          {CONDICION[d.condicion].texto} ({d.cantidad})
+          {CONDICION[d.estado].texto} ({d.cantidad})
         </span>
       ))}
     </span>

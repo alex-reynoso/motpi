@@ -1,0 +1,32 @@
+/* Grupo desplegable del menú lateral. Repite el aspecto de "nav a" de App.css. */
+
+.menu-grupo > button {
+  display: flex; align-items: center; gap: 13px; width: 100%; margin: 4px 0; padding: 13px 12px;
+  border: 0; border-radius: 7px; background: none; color: #d4deeb;
+  font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background .2s ease;
+}
+.menu-grupo > button:hover, .menu-grupo > button.active { background: var(--institution-secondary); color: #fff; }
+.menu-grupo :focus-visible { outline: 3px solid var(--institution-accent); outline-offset: 2px; }
+.menu-grupo > button .menu-texto { flex: 1; }
+.menu-flecha { transition: transform .2s ease; }
+.menu-grupo > button[aria-expanded='true'] .menu-flecha { transform: rotate(180deg); }
+
+.menu-opciones { margin-left: 20px; padding-left: 8px; border-left: 1px solid #294366; }
+.menu-opciones a { padding: 10px 12px; }
+.menu-aviso {
+  margin-left: 8px; padding: 1px 7px; border-radius: 9px;
+  background: #fff; color: var(--motpi-navy); font-size: 12px;
+}
+
+/* Con el grupo abierto el menú puede no caber en pantallas bajas. */
+.sidebar nav:has(.menu-grupo) { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* El panel queda montado al cambiar de sección, para no perder su estado. */
+.main[hidden] { display: none; }
+
+@media (max-width: 750px) {
+  .menu-grupo > button { justify-content: center; gap: 4px; padding: 13px 5px; }
+  .menu-grupo > button .menu-texto, .menu-grupo > button .menu-aviso { display: none; }
+  .menu-opciones { margin-left: 0; padding-left: 0; border-left: 0; background: #ffffff14; border-radius: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .menu-flecha { transition: none; } }

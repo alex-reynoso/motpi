@@ -1,4 +1,3 @@
-import QRCode from 'qrcode'
 import { useCallback } from 'react'
 
 import type { ApiPortal } from '../api'
@@ -6,10 +5,10 @@ import { ESTADOS, cantidad, fechaHora } from '../formato'
 import { useConsulta } from '../hooks'
 import { Cargable, Modal } from './Comunes'
 
-const AVISO_TOKEN = {
-  ISSUED: 'Válido para una sola entrega.',
-  CONSUMED: 'Token usado: el material ya se entregó.',
-  REVOKED: 'Token anulado: la papeleta se canceló.',
+const AVISO = {
+  ISSUED: 'Preséntate con tu credencial: se verifica tu huella al entregar.',
+  CONSUMED: 'El material ya se entregó.',
+  REVOKED: 'Anulado: la papeleta se canceló.',
 }
 
 /** Comprobante con formato de ticket de 80 mm. */
@@ -22,24 +21,13 @@ export default function Comprobante({
   id: string
   onCerrar: () => void
 }) {
-  const consultar = useCallback(async () => {
-    const datos = await api.comprobante(id)
-    // El QR lleva el JWT firmado, que el almacén escanea al entregar.
-    const qr = datos.jwt
-      ? await QRCode.toDataURL(datos.jwt, {
-          errorCorrectionLevel: 'L',
-          margin: 2,
-          width: 640,
-        })
-      : null
-    return { ...datos, qr }
-  }, [api, id])
+  const consultar = useCallback(() => api.comprobante(id), [api, id])
   const consulta = useConsulta(consultar)
 
   return (
     <Modal titulo="Comprobante" onCerrar={onCerrar}>
       <Cargable consulta={consulta}>
-        {({ papeleta: p, solicitante, qr, fechaEmision }) => (
+        {({ papeleta: p, solicitante, fechaEmision }) => (
           <>
             {/* Aquí y no en el CSS global: solo debe regir con el ticket abierto. */}
             <style>{'@page { size: 80mm 200mm; margin: 4mm; }'}</style>
@@ -69,8 +57,7 @@ export default function Comprobante({
                 ))}
               </ul>
               <hr />
-              {qr && <img src={qr} alt="Código QR con el token de entrega" />}
-              <p className="centro">{AVISO_TOKEN[p.token!.estado]}</p>
+              <p className="centro">{AVISO[p.token!.estado]}</p>
               <p className="centro jti">{p.token!.jti}</p>
               <p className="centro">Emitido: {fechaHora(fechaEmision)}</p>
             </article>

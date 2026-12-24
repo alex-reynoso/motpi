@@ -70,17 +70,17 @@ export default function PrestamosAdeudos({ papeletas, adeudos }: Props) {
                       <tbody>
                         {vigentes.flatMap((p) =>
                           prestables(p).filter((a) => a.pendiente > 0).map((a) => {
-                            const vencido = new Date(a.fechaLimite!) < new Date()
+                            const vencido = new Date(a.fechaLimiteDevolucion!) < new Date()
                             return (
                               <tr key={a.id}>
                                 <td><strong>{a.nombre}</strong></td>
                                 <td>{cantidad(a.pendiente, a.unidad)}</td>
                                 <td>{p.folio}</td>
-                                <td>{fechaHora(a.fechaLimite!)}</td>
+                                <td>{fechaHora(a.fechaLimiteDevolucion!)}</td>
                                 <td>
                                   <span className={`al-etiqueta ${vencido ? 'error' : 'alerta'}`}>
                                     {vencido ? 'Venció ' : 'Vence '}
-                                    {tiempoRestante(a.fechaLimite!)}
+                                    {tiempoRestante(a.fechaLimiteDevolucion!)}
                                   </span>
                                 </td>
                               </tr>
