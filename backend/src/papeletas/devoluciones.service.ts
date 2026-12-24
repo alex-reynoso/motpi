@@ -14,6 +14,7 @@ import {
   OrigenEvaluacion,
 } from '../motpi-engine/auditoria.service';
 import { EngineService } from '../motpi-engine/engine.service';
+import { TokenAuditService } from '../motpi-engine/token-audit.service';
 import type {
   EvaluacionPapeleta,
   ResultadoPapeleta,
@@ -35,16 +36,17 @@ import {
   DevolucionDetalle,
 } from './entities/devolucion-detalle.entity';
 import { CONTEXTO_ALMACEN, sujetoAlmacen } from './evaluacion-almacen';
+import { GeneracionAdeudosService } from './generacion-adeudos.service';
 import { PapeletasService, RELACIONES_PAPELETA } from './papeletas.service';
-import { fechaLimite, piezasPendientes } from './plazos';
+import { piezasPendientes, primerPlazo } from './plazos';
 import { VencimientosService } from './vencimientos.service';
 
 const ADEUDO_POR_CONDICION: Record<
-  Exclude<CondicionDevolucion, CondicionDevolucion.BUENO>,
+  Exclude<CondicionDevolucion, CondicionDevolucion.DEVUELTO_OK>,
   { tipo: TipoAdeudo; texto: string }
 > = {
-  SUCIO: { tipo: 'LIMPIEZA', texto: 'Material devuelto sin limpiar' },
-  DANADO: { tipo: 'DANO', texto: 'Material devuelto con daños' },
+  SIN_LIMPIAR: { tipo: 'LIMPIEZA', texto: 'Material devuelto sin limpiar' },
+  CON_DAÑO: { tipo: 'DANO', texto: 'Material devuelto con daños' },
   PERDIDO: { tipo: 'PERDIDA', texto: 'Material perdido' },
 };
 
@@ -60,6 +62,8 @@ export class DevolucionesService {
     private readonly auditoria: AuditoriaService,
     private readonly papeletas: PapeletasService,
     private readonly vencimientos: VencimientosService,
+    private readonly adeudos: GeneracionAdeudosService,
+    private readonly tokens: TokenAuditService,
   ) {}
 
   /** Préstamos de papeletas, primero los que vencen antes. */
@@ -271,6 +275,7 @@ export class DevolucionesService {
     manager: EntityManager,
   ) {
     const { solicitud, detalles } = await this.vencimientos.cargar(id, manager);
+    const token = await this.tokens.buscarPorSolicitud(id, manager);
     let adeudosGenerados = 0;
 
     // `detalles` viene ordenado por material: mismo orden de bloqueo siempre.
@@ -280,9 +285,9 @@ export class DevolucionesService {
 
       const observaciones = a.observaciones?.trim() || null;
       const partes: [CondicionDevolucion, number][] = [
-        [CondicionDevolucion.BUENO, a.buenas],
-        [CondicionDevolucion.SUCIO, a.sucias],
-        [CondicionDevolucion.DANADO, a.danadas],
+        [CondicionDevolucion.DEVUELTO_OK, a.buenas],
+        [CondicionDevolucion.SIN_LIMPIAR, a.sucias],
+        [CondicionDevolucion.CON_DANO, a.danadas],
         [CondicionDevolucion.PERDIDO, a.perdidas],
       ];
       for (const [condicion, cantidad] of partes) {
@@ -293,11 +298,12 @@ export class DevolucionesService {
           cantidad,
           observaciones,
           recibio: { id_usuario: sesion.sub },
+          token,
         });
         await manager.getRepository(DevolucionDetalle).save(registro);
         d.devoluciones.push(registro);
 
-        if (condicion === CondicionDevolucion.BUENO) {
+        if (condicion === CondicionDevolucion.DEVUELTO_OK) {
           await manager
             .getRepository(Material)
             .increment(
@@ -309,16 +315,20 @@ export class DevolucionesService {
         }
         // Lo sucio, dañado o perdido vuelve al inventario al liquidarse.
         const { tipo, texto } = ADEUDO_POR_CONDICION[condicion];
-        await manager.getRepository(Adeudo).insert({
-          usuario: { id_usuario: solicitud.usuario.id_usuario },
-          detalle: { id_detalle: d.id_detalle },
-          tipo,
-          cantidad,
-          descripcion: observaciones
-            ? `${texto}: ${observaciones}`
-            : `${texto}.`,
-        });
-        adeudosGenerados++;
+        const generado = await this.adeudos.generar(
+          {
+            solicitud,
+            detalle: d,
+            tipo,
+            cantidad,
+            descripcion: observaciones
+              ? `${texto}: ${observaciones}`
+              : `${texto}.`,
+            idResponsable: sesion.sub,
+          },
+          manager,
+        );
+        if (generado) adeudosGenerados++;
       }
       await this.actualizarNoDevuelto(d, manager);
     }
@@ -336,11 +346,7 @@ export class DevolucionesService {
     } else {
       // El préstamo toma el plazo de lo que aún falta.
       await manager.getRepository(Prestamo).update(prestamo.id_prestamo, {
-        fecha_devolucion_prevista: new Date(
-          Math.min(
-            ...pendientes.map((d) => fechaLimite(solicitud, d)!.getTime()),
-          ),
-        ),
+        fecha_devolucion_prevista: primerPlazo(pendientes)!,
       });
     }
 

@@ -20,7 +20,6 @@ import {
   DevolverPapeletaDto,
   EntregarPapeletaDto,
   LiquidarAdeudoDto,
-  VerificarTokenDto,
 } from './dto/papeleta.dto';
 import { OperacionPapeletasService } from './operacion.service';
 
@@ -46,18 +45,15 @@ export class OperacionPapeletasController {
     return this.operacion.porEntregar();
   }
 
-  /** Identifica el comprobante escaneado sin consumirlo. */
+  /** Exige la huella del titular; el servidor consume el `jti` de la papeleta. */
   @HttpCode(200)
-  @Post('papeletas/verificar')
-  verificar(@Body() dto: VerificarTokenDto) {
-    return this.operacion.verificar(dto.token);
-  }
-
-  /** La papeleta se identifica por el token del comprobante, no por su id. */
-  @HttpCode(200)
-  @Post('papeletas/entregar')
-  entregar(@Body() dto: EntregarPapeletaDto, @Req() req: SessionRequest) {
-    return this.operacion.entregar(dto, req.user!.sub);
+  @Post('papeletas/:id/entregar')
+  entregar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EntregarPapeletaDto,
+    @Req() req: SessionRequest,
+  ) {
+    return this.operacion.entregar(id, dto, req.user!.sub);
   }
 
   @HttpCode(200)

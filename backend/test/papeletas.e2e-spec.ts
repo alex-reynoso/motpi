@@ -119,7 +119,7 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
 
   it('separa permisos por rol y protege el inventario', async () => {
     await como(encargado).get('alumno/perfil').expect(403);
-    await como(tecnologo).post('almacen/papeletas/entregar', {}).expect(403);
+    await como(tecnologo).get('almacen/papeletas').expect(403);
     await como(tecnologo).post('reactivos', { nombre: 'X' }).expect(403);
     await como(tecnologo).post('lotes', {}).expect(403);
     await como(tecnologo).post('pesajes', {}).expect(403);
@@ -224,31 +224,26 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
       .get(`alumno/papeletas/${p.id}/comprobante`)
       .expect(404);
 
-    const { jwt } = (
-      await como(tecnologo)
-        .get(`alumno/papeletas/${p.id}/comprobante`)
-        .expect(200)
-    ).body;
+    // El comprobante es una constancia: no lleva ninguna credencial.
+    const comprobante = await como(tecnologo)
+      .get(`alumno/papeletas/${p.id}/comprobante`)
+      .expect(200);
+    expect(comprobante.body.jwt).toBeUndefined();
     await como(encargado)
       .post(`almacen/papeletas/${p.id}/preparar`)
       .expect(200);
 
-    // El endpoint público no puede gastar el token, ni una huella rechazada.
-    await request(app.getHttpServer())
-      .post('/api/v1/motpi/consume-token')
-      .send({ token: jwt })
-      .expect(400);
+    // Una huella rechazada no entrega ni gasta el token.
     await como(encargado)
-      .post('almacen/papeletas/entregar', {
-        token: jwt,
+      .post(`almacen/papeletas/${p.id}/entregar`, {
         simularHuellaValida: false,
       })
       .expect(422);
 
-    // Cinco entregas simultáneas con el mismo token: solo una procede.
+    // Cinco entregas simultáneas de la misma papeleta: solo una procede.
     const intentos = await Promise.all(
       Array.from({ length: 5 }, () =>
-        como(encargado).post('almacen/papeletas/entregar', { token: jwt }),
+        como(encargado).post(`almacen/papeletas/${p.id}/entregar`),
       ),
     );
     expect(intentos.filter((r) => r.status === 200)).toHaveLength(1);
@@ -277,10 +272,6 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
       new Date(prestada.prestamo.fechaLimite).getTime() -
         new Date(prestada.prestamo.fechaEntrega).getTime(),
     ).toBe(24 * HORA);
-    const usado = await como(tecnologo)
-      .get(`alumno/papeletas/${p.id}/comprobante`)
-      .expect(200);
-    expect(usado.body.jwt).toBeNull();
 
     // Devolución: una bureta dañada genera adeudo; los consumibles no cuentan.
     const detalle = (n: string) =>
@@ -366,9 +357,6 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
       )
       .expect(201);
     const { id, token } = body.papeleta;
-    const { jwt } = (
-      await como(ingeniero).get(`alumno/papeletas/${id}/comprobante`)
-    ).body;
     expect(await disponible('Matraz')).toBe(antes - 4);
 
     await db.query(
@@ -390,8 +378,7 @@ describe('Papeletas de alumno (e2e con PostgreSQL)', () => {
     expect(await disponible('Matraz')).toBe(antes);
     expect(await disponible('Acetona')).toBe(2000);
     expect(
-      (await como(encargado).post('almacen/papeletas/entregar', { token: jwt }))
-        .status,
+      (await como(encargado).post(`almacen/papeletas/${id}/entregar`)).status,
     ).toBe(422);
 
     const reintento = await como(ingeniero).post(

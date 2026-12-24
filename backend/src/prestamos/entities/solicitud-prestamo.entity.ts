@@ -122,6 +122,14 @@ export class SolicitudPrestamo {
   @Column({ type: 'timestamptz', nullable: true })
   fecha_entrega_real: Date | null;
 
+    /** Encargado que entregó el material. */
+  @ManyToOne(() => Usuario, { nullable: true })
+  @JoinColumn({
+    name: 'id_entrego',
+    foreignKeyConstraintName: 'FK_solicitud_entrego',
+  })
+  entrego: Usuario | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   fecha_cancelacion: Date | null;
 

@@ -109,7 +109,7 @@ describe('Rol DOCENTE (e2e con PostgreSQL)', () => {
     await tecnologo.get('docente/perfil').expect(403);
     await encargado.get('docente/revisiones').expect(403);
     await docente.get('alumno/perfil').expect(403);
-    await docente.post('almacen/papeletas/entregar', {}).expect(403);
+    await docente.get('almacen/papeletas').expect(403);
     await docente.post('reactivos', { nombre: 'X' }).expect(403);
     await docente.post('pesajes', {}).expect(403);
   });
@@ -176,25 +176,19 @@ describe('Rol DOCENTE (e2e con PostgreSQL)', () => {
       expect(p.estado).toBe('AUTORIZADA');
       expect(await disponible('sulfúrico')).toBe(antes - 100);
 
-      const { jwt, solicitante } = (
+      const { solicitante } = (
         await docente.get(`docente/papeletas/${p.id}/comprobante`).expect(200)
       ).body;
       expect(solicitante.rol).toBe('DOCENTE');
 
       // Sin huella registrada no se entrega; al registrarla, sí.
-      await encargado
-        .post('almacen/papeletas/entregar', { token: jwt })
-        .expect(422);
+      await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(422);
       await db.query(
         'UPDATE usuarios SET biometria_registrada = true WHERE id_usuario = $1',
         [idDocente],
       );
-      await encargado
-        .post('almacen/papeletas/entregar', { token: jwt })
-        .expect(200);
-      await encargado
-        .post('almacen/papeletas/entregar', { token: jwt })
-        .expect(422);
+      await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(200);
+      await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(422);
 
       const detalle = p.articulos.find((a: { nombre: string }) =>
         a.nombre.includes('Balanza'),
@@ -282,12 +276,7 @@ describe('Rol DOCENTE (e2e con PostgreSQL)', () => {
         await contar(`tokens_autorizacion WHERE id_solicitud = '${p.id}'`),
       ).toBe(1);
 
-      const { jwt } = (
-        await tecnologo.get(`alumno/papeletas/${p.id}/comprobante`).expect(200)
-      ).body;
-      await encargado
-        .post('almacen/papeletas/entregar', { token: jwt })
-        .expect(200);
+      await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(200);
 
       // El docente ve el préstamo, pero nunca el jti de su alumno.
       const texto = JSON.stringify(

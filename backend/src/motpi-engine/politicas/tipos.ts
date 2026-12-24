@@ -9,6 +9,7 @@ export type AccionPapeleta =
   | 'RECIBIR_PAPELETA'
   | 'PREPARAR_PAPELETA'
   | 'DEVOLVER_MATERIAL'
+  | 'GENERAR_ADEUDO'
   | 'LIQUIDAR_ADEUDO';
 
 /** Quién pide. */
@@ -50,6 +51,7 @@ export interface ContextoPapeleta {
   /** Solo en operaciones del almacén. */
   prestamoActivo?: boolean;
   tipoAdeudo?: string;
+  plazoVencido?: boolean;
   estadoAdeudo?: string;
   /** Solo se conoce en la entrega. */
   identidadVerificada?: boolean;

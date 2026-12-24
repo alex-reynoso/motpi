@@ -15,6 +15,7 @@ import { DevolucionDetalle } from './entities/devolucion-detalle.entity';
 import { DocenteController } from './docente.controller';
 import { DevolucionesService } from './devoluciones.service';
 import { DocenteService } from './docente.service';
+import { GeneracionAdeudosService } from './generacion-adeudos.service';
 import { VerificacionBiometrica } from './entities/verificacion-biometrica.entity';
 import { InventarioSoloLecturaGuard } from './guards/inventario-solo-lectura.guard';
 import { LectorHuella, LectorHuellaSimulado } from './lector-huella';
@@ -53,6 +54,7 @@ import { VencimientosService } from './vencimientos.service';
 
     DevolucionesService,
     DocenteService,
+    GeneracionAdeudosService,
     ReservasService,
     RevisionService,
     OperacionPapeletasService,

@@ -31,6 +31,7 @@ import { VerificacionBiometrica } from './entities/verificacion-biometrica.entit
 import { CONTEXTO_ALMACEN, sujetoAlmacen } from './evaluacion-almacen';
 import { LectorHuella } from './lector-huella';
 import { PapeletasService, RELACIONES_PAPELETA } from './papeletas.service';
+import { primerPlazo } from './plazos';
 import { ToleranciaService } from './tolerancia.service';
 
 const ENTREGABLES = [
@@ -66,34 +67,6 @@ export class OperacionPapeletasService {
       success: true,
       papeletas: await this.papeletas.presentarConPersona(solicitudes),
     };
-  }
-
-  /**
-   * Muestra a quién y qué se entregará, sin consumir el token. El encargado
-   * compara a la persona con estos datos antes de confirmar.
-   */
-  async verificar(token: string) {
-    await this.tolerancia.cancelarVencidas();
-
-    const { estado, solicitud } = await this.tokens.verificar(token);
-    if (solicitud.tipo !== 'PAPELETA') {
-      throw new BadRequestException('El token no corresponde a una papeleta.');
-    }
-    if (estado !== 'ISSUED') {
-      throw new ConflictException(
-        estado === 'CONSUMED'
-          ? `El comprobante de ${solicitud.folio} ya se usó en una entrega.`
-          : `El comprobante de ${solicitud.folio} fue anulado: la papeleta se canceló.`,
-      );
-    }
-    const completa = await this.dataSource
-      .getRepository(SolicitudPrestamo)
-      .findOneOrFail({
-        where: { id_solicitud: solicitud.id_solicitud },
-        relations: RELACIONES_PAPELETA,
-      });
-    const [papeleta] = await this.papeletas.presentarConPersona([completa]);
-    return { success: true, papeleta };
   }
 
   /** Da de alta la huella de quien aún no la tiene, para poder entregarle. */
@@ -173,19 +146,21 @@ export class OperacionPapeletasService {
   }
 
   /**
-   * Entrega el material: verifica token e identidad, consume el `jti`,
+   * Entrega el material: verifica identidad, consume el `jti`,
    * descuenta existencias y abre el préstamo de lo no consumible.
    */
-  async entregar(dto: EntregarPapeletaDto, idEncargado: string) {
+  async entregar(id: string, dto: EntregarPapeletaDto, idEncargado: string) {
     await this.tolerancia.cancelarVencidas();
 
-    const { jti, solicitud: referencia } = await this.tokens.verificar(
-      dto.token,
-    );
-    if (referencia.tipo !== 'PAPELETA') {
-      throw new BadRequestException('El token no corresponde a una papeleta.');
-    }
-    const id = referencia.id_solicitud;
+    const referencia = await this.dataSource
+      .getRepository(SolicitudPrestamo)
+      .findOne({
+        where: { id_solicitud: id, tipo: 'PAPELETA' },
+        relations: { usuario: true },
+      });
+    if (!referencia) throw new NotFoundException('Papeleta no encontrada.');
+    // Nulo si aún no se autoriza: el motor rechaza por el estado.
+    const jti = (await this.tokens.buscarPorSolicitud(id))?.jti ?? null;
 
     const huella = await this.lectorHuella.verificar(referencia.usuario, {
       simularHuellaValida: dto.simularHuellaValida,
@@ -224,7 +199,7 @@ export class OperacionPapeletasService {
       evaluacion: { ...evaluacion, recurso: { folio: referencia.folio, jti } },
       resultado,
     });
-    if (resultado.decision === 'DENEGADO') {
+    if (resultado.decision === 'DENEGADO' || !jti) {
       throw new UnprocessableEntityException(resultado.justificacion);
     }
 
@@ -235,13 +210,17 @@ export class OperacionPapeletasService {
       const cambio = await manager
         .createQueryBuilder()
         .update(SolicitudPrestamo)
-        .set({ estado: EstadoSolicitud.ENTREGADA, fecha_entrega_real: ahora })
+        .set({
+          estado: EstadoSolicitud.ENTREGADA,
+          fecha_entrega_real: ahora,
+          entrego: { id_usuario: idEncargado },
+        })
         .where('id_solicitud = :id', { id })
         .andWhere('estado IN (:...estados)', { estados: ENTREGABLES })
         .execute();
       if (cambio.affected !== 1) {
         throw new BadRequestException(
-          'La papeleta ya fue entregada o cancelada. Posible intento de Replay Attack.',
+          'La papeleta ya fue entregada o cancelada.',
         );
       }
       await this.tokens.consumirJti(jti, id, manager);
@@ -252,11 +231,17 @@ export class OperacionPapeletasService {
       });
       await this.descontar(detalles, referencia.folio!, manager);
 
-      // El plazo del préstamo es el del material que debe volver primero.
-      const horas = detalles.flatMap((d) => d.horas_prestamo ?? []);
-      const fechaLimite = horas.length
-        ? new Date(ahora.getTime() + Math.min(...horas) * HORA_MS)
-        : null;
+      // Cada material guarda su plazo, contado desde este momento.
+      for (const d of detalles) {
+        if (d.consumible || !d.horas_prestamo) continue;
+        d.fecha_limite_devolucion = new Date(
+          ahora.getTime() + d.horas_prestamo * HORA_MS,
+        );
+        await manager.getRepository(DetallePapeleta).update(d.id_detalle, {
+          fecha_limite_devolucion: d.fecha_limite_devolucion,
+        });
+      }
+      const fechaLimite = primerPlazo(detalles);
       if (fechaLimite) {
         await manager.getRepository(Prestamo).insert({
           solicitud: { id_solicitud: id },

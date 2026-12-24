@@ -15,6 +15,7 @@ export type OrigenEvaluacion =
   | 'CANCELACION_TOLERANCIA'
   | 'REGISTRO_HUELLA'
   | 'DEVOLUCION_MATERIAL'
+  | 'GENERACION_ADEUDO'
   | 'LIQUIDACION_ADEUDO';
 
 export interface RegistroAuditoria {

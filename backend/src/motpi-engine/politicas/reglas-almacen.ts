@@ -93,6 +93,46 @@ const adeudoLiquidable: ReglaPapeleta = {
   },
 };
 
+/** Consumir lo autorizado es el uso esperado: no queda nada por devolver. */
+const consumoAutorizado: ReglaPapeleta = {
+  codigo: 'CONSUMO_AUTORIZADO',
+  acciones: ['GENERAR_ADEUDO'],
+  evaluar: ({ recursos }) => {
+    const consumibles = recursos.filter((r) => r.consumible);
+    return consumibles.length === 0
+      ? { cumple: true, mensaje: 'El material es retornable.' }
+      : {
+          cumple: false,
+          mensaje: `Su consumo fue autorizado, no genera adeudo: ${consumibles.map((r) => r.nombre).join(', ')}.`,
+        };
+  },
+};
+
+const CAUSAS: Record<string, string> = {
+  LIMPIEZA: 'Se recibió sin limpiar.',
+  DANO: 'Se recibió con daños.',
+  PERDIDA: 'Se declaró perdido.',
+  NO_DEVUELTO: 'No se devolvió dentro de su plazo.',
+};
+
+const causaAdeudo: ReglaPapeleta = {
+  codigo: 'CAUSA_DE_ADEUDO',
+  acciones: ['GENERAR_ADEUDO'],
+  evaluar: ({ contexto }) => {
+    const causa = CAUSAS[contexto.tipoAdeudo ?? ''];
+    if (!causa) {
+      return { cumple: false, mensaje: 'El adeudo no tiene una causa válida.' };
+    }
+    if (contexto.tipoAdeudo === 'NO_DEVUELTO' && !contexto.plazoVencido) {
+      return {
+        cumple: false,
+        mensaje: 'El plazo de devolución no ha vencido.',
+      };
+    }
+    return { cumple: true, mensaje: causa };
+  },
+};
+
 /** Operaciones del almacén sobre papeletas, préstamos y adeudos. */
 export const REGLAS_ALMACEN: ReglaPapeleta[] = [
   personalAlmacen,
@@ -100,5 +140,8 @@ export const REGLAS_ALMACEN: ReglaPapeleta[] = [
   prestamoActivo,
   sinConsumibles,
   cantidadPendiente,
+  consumoAutorizado,
+  causaAdeudo,
+
   adeudoLiquidable,
 ];

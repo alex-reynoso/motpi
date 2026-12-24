@@ -3,8 +3,10 @@
    supertest tipa el cuerpo de las respuestas como any. */
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types';
+import { randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
 
+import { DetallePapeleta } from '../src/papeletas/entities/detalle-papeleta.entity';
 import {
   HORA,
   entrar,
@@ -50,21 +52,16 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
       })
       .expect(201);
     expect(body.papeleta.estado).toBe('AUTORIZADA');
-    const { jwt } = (
-      await tecnologo.get(`alumno/papeletas/${body.papeleta.id}/comprobante`)
-    ).body;
     const detalle = (nombre: string): string =>
       body.papeleta.articulos.find((a: { nombre: string }) =>
         a.nombre.includes(nombre),
       ).id;
-    return { id: body.papeleta.id as string, jwt: jwt as string, detalle };
+    return { id: body.papeleta.id as string, detalle };
   }
 
   async function prestar(practica: number, pedido: Record<string, number>) {
     const p = await solicitar(practica, pedido);
-    await encargado
-      .post('almacen/papeletas/entregar', { token: p.jwt })
-      .expect(200);
+    await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(200);
     return p;
   }
 
@@ -77,6 +74,18 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
       `UPDATE solicitudes_prestamo SET fecha_entrega_real =
          fecha_entrega_real - $2 * interval '1 hour' WHERE id_solicitud = $1`,
       [id, horas],
+    );
+    // El trigger impide cambiar un plazo ya fijado: solo la prueba lo desactiva.
+    await db.query(
+      'ALTER TABLE detalle_papeleta DISABLE TRIGGER "TRG_detalle_papeleta_inmutable"',
+    );
+    await db.query(
+      `UPDATE detalle_papeleta SET fecha_limite_devolucion =
+         fecha_limite_devolucion - $2 * interval '1 hour' WHERE id_solicitud = $1`,
+      [id, horas],
+    );
+    await db.query(
+      'ALTER TABLE detalle_papeleta ENABLE TRIGGER "TRG_detalle_papeleta_inmutable"',
     );
     await db.query(
       `UPDATE prestamos SET fecha_entrega = fecha_entrega - $2 * interval '1 hour',
@@ -106,6 +115,15 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
     ingeniero = await entrar(app, 'ingeniero@motpi.test');
     docente = await entrar(app, 'docente1@motpi.test');
     encargado = await entrar(app, 'encargado@motpi.test');
+    // Cada prueba usa una práctica distinta: solo se admite una papeleta por
+    // práctica, y las del seed no alcanzan.
+    const { idMateria } = (await docente.get('docente/practicas')).body
+      .practicas[0];
+    for (const numero of [90, 91]) {
+      await docente
+        .post('docente/practicas', { idMateria, numero, nombre: 'Extra' })
+        .expect(201);
+    }
     practicas = (await tecnologo.get('alumno/practicas')).body.practicas;
   });
 
@@ -116,11 +134,13 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
       await cliente.get('almacen/papeletas').expect(403);
       await cliente.get('almacen/prestamos').expect(403);
       await cliente.get('almacen/adeudos').expect(403);
-      await cliente.post('almacen/papeletas/verificar').expect(403);
+      await cliente
+        .post(`almacen/papeletas/${randomUUID()}/entregar`)
+        .expect(403);
     }
   });
 
-  it('identifica el comprobante sin gastarlo ni exponer el jti', async () => {
+  it('entrega desde la cola, registra al responsable y consume el jti', async () => {
     const p = await solicitar(0, { Vaso: 2 });
 
     const cola = await encargado.get('almacen/papeletas').expect(200);
@@ -130,20 +150,58 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
     expect(enCola.persona.numeroRegistro).toBe('DEMO-T001');
     expect(JSON.stringify(cola.body)).not.toContain('jti');
 
-    for (let i = 0; i < 2; i++) {
-      const { body } = await encargado
-        .post('almacen/papeletas/verificar', { token: p.jwt })
-        .expect(200);
-      expect(body.papeleta).toMatchObject({ id: p.id, tokenEstado: 'ISSUED' });
-      expect(body.papeleta.token).toBeUndefined();
-    }
     await encargado
-      .post('almacen/papeletas/entregar', { token: p.jwt })
-      .expect(200);
-    const usado = await encargado
-      .post('almacen/papeletas/verificar', { token: p.jwt })
-      .expect(409);
-    expect(usado.body.message).toContain('ya se usó');
+      .post(`almacen/papeletas/${randomUUID()}/entregar`)
+      .expect(404);
+    await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(200);
+    await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(422);
+
+    const [fila] = await db.query(
+      `SELECT u.correo, t.estado, s.fecha_entrega_real IS NOT NULL AS con_fecha
+       FROM solicitudes_prestamo s
+       JOIN usuarios u ON u.id_usuario = s.id_entrego
+       JOIN tokens_autorizacion t ON t.id_solicitud = s.id_solicitud
+       WHERE s.id_solicitud = $1`,
+      [p.id],
+    );
+    expect(fila).toEqual({
+      correo: 'encargado@motpi.test',
+      estado: 'CONSUMED',
+      con_fecha: true,
+    });
+  });
+
+  it('guarda el plazo de cada material y solo permite fijarlo una vez', async () => {
+    const p = await prestar(5, { Bureta: 1, Vaso: 1, 'Papel filtro': 1 });
+    const { papeleta } = (await tecnologo.get(`alumno/papeletas/${p.id}`)).body;
+    const horas = (nombre: string) => {
+      const { fechaLimiteDevolucion } = papeleta.articulos.find(
+        (a: { nombre: string }) => a.nombre.includes(nombre),
+      );
+      return (
+        fechaLimiteDevolucion &&
+        (new Date(fechaLimiteDevolucion).getTime() -
+          new Date(papeleta.fechaEntregaReal).getTime()) /
+          HORA
+      );
+    };
+    expect([horas('Bureta'), horas('Vaso'), horas('Papel')]).toEqual([
+      24,
+      72,
+      null,
+    ]);
+    await expect(
+      db.query(
+        `UPDATE detalle_papeleta SET fecha_limite_devolucion = now() + interval '9 days'
+         WHERE id_detalle = $1`,
+        [p.detalle('Vaso')],
+      ),
+    ).rejects.toThrow('inmutable');
+    await devolver(
+      p.id,
+      revisado(p.detalle('Bureta'), { buenas: 1 }),
+      revisado(p.detalle('Vaso'), { buenas: 1 }),
+    ).expect(200);
   });
 
   it('recibe por partes y con piezas en distinto estado', async () => {
@@ -158,6 +216,21 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
       completa: false,
       piezasPendientes: 3,
     });
+    const estados = async () => {
+      const { papeleta } = (await tecnologo.get(`alumno/papeletas/${p.id}`))
+        .body;
+      return papeleta.articulos
+        .find((a: { id: string }) => a.id === vaso)
+        .estados.map((e: { estado: string; cantidad: number }) => [
+          e.estado,
+          e.cantidad,
+        ])
+        .sort();
+    };
+    expect(await estados()).toEqual([
+      ['DEVUELTO_OK', 2],
+      ['PENDIENTE', 3],
+    ]);
     expect(await disponible('Vaso')).toBe(antes - 3);
 
     // Ni de más, ni consumibles, ni daños sin describir, ni vacía.
@@ -188,6 +261,24 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
     expect(papeleta.prestamo.estado).toBe('DEVUELTO');
     await devolver(p.id, revisado(vaso, { buenas: 1 })).expect(422);
 
+    expect(await estados()).toEqual([
+      ['DEVUELTO_OK', 1],
+      ['DEVUELTO_OK', 2],
+      ['PERDIDO', 1],
+      ['SIN_LIMPIAR', 1],
+    ]);
+    // Cada registro conserva responsable y referencia al jti de la entrega.
+    const [{ completos }] = await db.query(
+      `SELECT bool_and(v.id_recibio IS NOT NULL AND v.jti = t.jti
+                AND t.estado = 'CONSUMED') AS completos
+       FROM devoluciones_detalle v
+       JOIN detalle_papeleta d ON d.id_detalle = v.id_detalle
+       JOIN tokens_autorizacion t ON t.id_solicitud = d.id_solicitud
+       WHERE d.id_solicitud = $1`,
+      [p.id],
+    );
+    expect(completos).toBe(true);
+
     const adeudos = await misAdeudos(papeleta.folio);
     expect(adeudos.map((a) => [a.tipo, a.cantidad]).sort()).toEqual([
       ['LIMPIEZA', 1],
@@ -202,6 +293,29 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
       [p.id],
     );
     expect([permitidos, denegados]).toEqual([2, 3]);
+  });
+
+  it('no genera adeudo por un consumible, aunque se intente directamente', async () => {
+    const { GeneracionAdeudosService } =
+      await import('../src/papeletas/generacion-adeudos.service.js');
+    const p = await prestar(6, { 'Papel filtro': 1 });
+    const detalle = await db.getRepository(DetallePapeleta).findOneOrFail({
+      where: { id_detalle: p.detalle('Papel filtro') },
+      relations: { material: true, solicitud: { usuario: true } },
+    });
+    const creado = await app.get(GeneracionAdeudosService).generar(
+      {
+        solicitud: detalle.solicitud,
+        detalle,
+        tipo: 'PERDIDA',
+        cantidad: 1,
+        descripcion: 'Intento directo.',
+        idResponsable: null,
+      },
+      db.manager,
+    );
+    expect(creado).toBe(false);
+    expect(await misAdeudos(await folio(p.id))).toEqual([]);
   });
 
   it('no recibe dos veces las mismas piezas', async () => {
@@ -231,6 +345,15 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
     expect(adeudos).toHaveLength(1);
     expect(adeudos[0]).toMatchObject({ tipo: 'NO_DEVUELTO', cantidad: 2 });
     expect(adeudos[0].material).toContain('Bureta');
+    // Una sola justificación en la bitácora, sin responsable: fue el sistema.
+    const bitacora = await db.query(
+      `SELECT id_usuario, justificacion FROM auditoria_motpi
+       WHERE origen = 'GENERACION_ADEUDO' AND id_solicitud = $1`,
+      [p.id],
+    );
+    expect(bitacora).toHaveLength(1);
+    expect(bitacora[0].id_usuario).toBeNull();
+    expect(bitacora[0].justificacion).toContain('24 horas');
 
     // No se liquida a mano: el material sigue fuera del almacén.
     await encargado
@@ -263,9 +386,7 @@ describe('Entrega y devolución (e2e con PostgreSQL)', () => {
     const p = await solicitar(4, { Vaso: 1 });
     const { papeleta } = (await tecnologo.get(`alumno/papeletas/${p.id}`)).body;
     expect(papeleta.prestamo).toBeNull();
-    await encargado
-      .post('almacen/papeletas/entregar', { token: p.jwt })
-      .expect(200);
+    await encargado.post(`almacen/papeletas/${p.id}/entregar`).expect(200);
     const { prestamo } = (await tecnologo.get(`alumno/papeletas/${p.id}`)).body
       .papeleta;
     expect(

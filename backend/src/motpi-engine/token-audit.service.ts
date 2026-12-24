@@ -30,15 +30,12 @@ export class TokenAuditService {
   ) {}
 
   /**
-   * Registra un `jti` nuevo y firma su JWT.
-   *
-   * @param expira Vencimiento del JWT. Si se omite aplica el del módulo (15
-   * minutos); las papeletas lo extienden hasta el límite de su entrega.
+   * Registra un `jti` nuevo y firma su JWT. Las papeletas solo usan el `jti`:
+   * su token no sale del servidor, que lo consume al registrar la entrega.
    */
   async issueToken(
     solicitud: SolicitudPrestamo,
     manager: EntityManager,
-    expira?: Date,
   ): Promise<{ jti: string; token: string }> {
     const jti = randomUUID();
 
@@ -53,30 +50,21 @@ export class TokenAuditService {
       }),
     );
 
-    return { jti, token: await this.firmar(solicitud, jti, expira) };
-  }
-
-  /**
-   * Firma el JWT de un `jti` ya registrado. Permite volver a mostrar el
-   * comprobante sin guardar el JWT: la unicidad depende del `jti`, no de
-   * cuántas copias firmadas existan.
-   */
-  firmar(
-    solicitud: SolicitudPrestamo,
-    jti: string,
-    expira?: Date,
-  ): Promise<string> {
-    const datos = {
+    const token = await this.jwtService.signAsync({
       sub: solicitud.usuario.id_usuario,
       jti,
       solicitudId: solicitud.id_solicitud,
-    };
+    });
+    return { jti, token };
+  }
 
-    if (!expira) return this.jwtService.signAsync(datos);
-
-    const segundos = Math.ceil((expira.getTime() - Date.now()) / 1000);
-    return this.jwtService.signAsync(datos, {
-      expiresIn: Math.max(segundos, 1),
+  /** @returns El token de la solicitud, o nulo si nunca se autorizó. */
+  buscarPorSolicitud(
+    idSolicitud: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<TokenAutorizacion | null> {
+    return manager.getRepository(TokenAutorizacion).findOne({
+      where: { solicitud: { id_solicitud: idSolicitud } },
     });
   }
 

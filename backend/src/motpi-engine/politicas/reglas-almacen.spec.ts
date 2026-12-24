@@ -1,5 +1,9 @@
 import { EngineService } from '../engine.service';
-import type { ArticuloPapeleta, ContextoPapeleta } from './tipos';
+import type {
+  AccionPapeleta,
+  ArticuloPapeleta,
+  ContextoPapeleta,
+} from './tipos';
 
 const AHORA = new Date('2026-03-04T10:00:00-06:00');
 
@@ -16,7 +20,7 @@ const matraz: ArticuloPapeleta = {
 };
 
 function evaluar(
-  accion: 'PREPARAR_PAPELETA' | 'DEVOLVER_MATERIAL' | 'LIQUIDAR_ADEUDO',
+  accion: AccionPapeleta,
   contexto: Partial<ContextoPapeleta> = {},
   recursos: ArticuloPapeleta[] = [],
   rol = 'ENCARGADO_LABORATORIO',
@@ -87,6 +91,38 @@ describe('Políticas del almacén', () => {
 
     it('exige un préstamo activo', () => {
       expect(devolver({}, false).decision).toBe('DENEGADO');
+    });
+  });
+
+  describe('generación de adeudos', () => {
+    const generar = (contexto: Partial<ContextoPapeleta>, consumible = false) =>
+      evaluar('GENERAR_ADEUDO', contexto, [{ ...matraz, consumible }]);
+
+    it.each(['LIMPIEZA', 'DANO', 'PERDIDA'])('admite %s', (tipoAdeudo) => {
+      expect(generar({ tipoAdeudo }).decision).toBe('PERMITIDO');
+    });
+
+    it.each(['LIMPIEZA', 'DANO', 'PERDIDA', 'NO_DEVUELTO'])(
+      'excluye el consumo autorizado (%s)',
+      (tipoAdeudo) => {
+        const r = generar({ tipoAdeudo, plazoVencido: true }, true);
+        expect(r.decision).toBe('DENEGADO');
+        expect(r.justificacion).toContain('consumo fue autorizado');
+      },
+    );
+
+    it('espera a que venza el plazo', () => {
+      const tipoAdeudo = 'NO_DEVUELTO';
+      expect(generar({ tipoAdeudo, plazoVencido: false }).decision).toBe(
+        'DENEGADO',
+      );
+      expect(generar({ tipoAdeudo, plazoVencido: true }).decision).toBe(
+        'PERMITIDO',
+      );
+    });
+
+    it('rechaza una causa desconocida', () => {
+      expect(generar({ tipoAdeudo: 'OTRA' }).decision).toBe('DENEGADO');
     });
   });
 

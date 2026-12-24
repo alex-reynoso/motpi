@@ -7,7 +7,6 @@ import {
   IsIn,
   IsInt,
   IsISO8601,
-  IsJWT,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -66,10 +65,6 @@ export class ModificarPapeletaDto {
 }
 
 export class EntregarPapeletaDto {
-  /** JWT del comprobante del alumno; contiene el `jti` de un solo uso. */
-  @IsJWT()
-  token: string;
-
   /**
    * Solo para el lector simulado: permite probar el rechazo de identidad.
    * Un lector físico lo ignora.
@@ -77,11 +72,6 @@ export class EntregarPapeletaDto {
   @IsOptional()
   @IsBoolean()
   simularHuellaValida?: boolean;
-}
-
-export class VerificarTokenDto {
-  @IsJWT({ message: 'El código escaneado no es un comprobante de MOTPI.' })
-  token: string;
 }
 
 /** Piezas de un renglón, separadas según la revisión del encargado. */

@@ -6,12 +6,16 @@ import { Prestamo } from '../prestamos/entities/prestamo.entity';
 import { SolicitudPrestamo } from '../prestamos/entities/solicitud-prestamo.entity';
 import { Adeudo } from './entities/adeudo.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
-import { fechaLimite, piezasPendientes } from './plazos';
+import { GeneracionAdeudosService } from './generacion-adeudos.service';
+import { piezasPendientes } from './plazos';
 
 /** Controla el plazo de cada material y genera adeudos por no devolverlo. */
 @Injectable()
 export class VencimientosService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly adeudos: GeneracionAdeudosService,
+  ) {}
 
   /**
    * Registra un adeudo por cada material cuyo plazo venció. Corre cada minuto y
@@ -26,7 +30,7 @@ export class VencimientosService {
        JOIN solicitudes_prestamo s ON s.id_solicitud = p.id_solicitud
        JOIN detalle_papeleta d ON d.id_solicitud = s.id_solicitud
        WHERE p.estado = 'ACTIVO' AND s.tipo = 'PAPELETA' AND NOT d.consumible
-         AND s.fecha_entrega_real + d.horas_prestamo * interval '1 hour' < $1
+         AND d.fecha_limite_devolucion < $1
          AND d.cantidad > (
            SELECT COALESCE(SUM(v.cantidad), 0) FROM devoluciones_detalle v
            WHERE v.id_detalle = d.id_detalle
@@ -47,23 +51,27 @@ export class VencimientosService {
 
         const { solicitud, detalles } = await this.cargar(id, manager);
         for (const d of detalles) {
-          const limite = fechaLimite(solicitud, d);
+          const limite = d.fecha_limite_devolucion;
           const pendientes = piezasPendientes(d);
           if (!limite || limite >= ahora || pendientes === 0) continue;
+          // Otra revisión pudo generarlo mientras esta esperaba el bloqueo.
+          const existe = await manager.getRepository(Adeudo).existsBy({
+            detalle: { id_detalle: d.id_detalle },
+            tipo: 'NO_DEVUELTO',
+          });
+          if (existe) continue;
 
-          await manager
-            .createQueryBuilder()
-            .insert()
-            .into(Adeudo)
-            .values({
-              usuario: { id_usuario: solicitud.usuario.id_usuario },
-              detalle: { id_detalle: d.id_detalle },
+          await this.adeudos.generar(
+            {
+              solicitud,
+              detalle: d,
               tipo: 'NO_DEVUELTO',
               cantidad: pendientes,
               descripcion: `El plazo de ${d.horas_prestamo} horas venció el ${fechaHoraLegible(limite)}.`,
-            })
-            .orIgnore()
-            .execute();
+              idResponsable: null,
+            },
+            manager,
+          );
         }
       });
     }

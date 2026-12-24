@@ -54,13 +54,20 @@ function crearServicio(tipo: 'EQUIPO' | 'PAPELETA') {
   });
   const config = { getOrThrow: () => 'motpi' } as unknown as ConfigService;
 
-  return { servicio: new TokenAuditService(dataSource, jwt, config), fila };
+  const firmar = () =>
+    jwt.signAsync({ sub: 'u1', jti: fila.jti, solicitudId: 's1' });
+
+  return {
+    servicio: new TokenAuditService(dataSource, jwt, config),
+    fila,
+    firmar,
+  };
 }
 
 describe('TokenAuditService', () => {
   it('consume un jti una sola vez y rechaza la repetición', async () => {
-    const { servicio, fila } = crearServicio('EQUIPO');
-    const token = await servicio.firmar(fila.solicitud as never, fila.jti);
+    const { servicio, firmar } = crearServicio('EQUIPO');
+    const token = await firmar();
 
     await expect(servicio.consumeToken(token)).resolves.toMatchObject({
       status: 'CONSUMED',
@@ -69,8 +76,8 @@ describe('TokenAuditService', () => {
   });
 
   it('rechaza un JWT alterado', async () => {
-    const { servicio, fila } = crearServicio('EQUIPO');
-    const token = await servicio.firmar(fila.solicitud as never, fila.jti);
+    const { servicio, fila, firmar } = crearServicio('EQUIPO');
+    const token = await firmar();
     const [cabecera, , firma] = token.split('.');
     const otro = Buffer.from('{"sub":"u2"}').toString('base64url');
 
@@ -81,8 +88,8 @@ describe('TokenAuditService', () => {
   });
 
   it('no gasta el token de una papeleta desde el endpoint público', async () => {
-    const { servicio, fila } = crearServicio('PAPELETA');
-    const token = await servicio.firmar(fila.solicitud as never, fila.jti);
+    const { servicio, fila, firmar } = crearServicio('PAPELETA');
+    const token = await firmar();
 
     await expect(servicio.consumeToken(token)).rejects.toThrow('al entregar');
     expect(fila.estado).toBe('ISSUED');

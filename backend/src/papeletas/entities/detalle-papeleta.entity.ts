@@ -30,6 +30,7 @@ import { DevolucionDetalle } from './devolucion-detalle.entity';
   `num_nonnulls("id_reactivo", "id_material") = 1`,
 )
 @Check('CHK_detalle_cantidad', `"cantidad" > 0`)
+@Check('CHK_detalle_horas', `"horas_prestamo" BETWEEN 1 AND 72`)
 export class DetallePapeleta {
   @PrimaryGeneratedColumn('uuid', { name: 'id_detalle' })
   id_detalle: string;
@@ -69,6 +70,10 @@ export class DetallePapeleta {
 
   @Column({ type: 'integer', nullable: true })
   horas_prestamo: number | null;
+
+  /** Se fija al entregar; el trigger impide cambiarla después. */
+  @Column({ type: 'timestamptz', nullable: true })
+  fecha_limite_devolucion: Date | null;
 
   @OneToMany(() => AsignacionLote, (a) => a.detalle)
   asignaciones: AsignacionLote[];

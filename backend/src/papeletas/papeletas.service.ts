@@ -31,21 +31,51 @@ import { CatalogoService, LoteDisponible, redondear } from './catalogo.service';
 import type { ArticuloPapeletaDto, CrearPapeletaDto } from './dto/papeleta.dto';
 import { AsignacionLote } from './entities/asignacion-lote.entity';
 import { DetallePapeleta } from './entities/detalle-papeleta.entity';
-import { fechaLimite, piezasPendientes } from './plazos';
+import { piezasPendientes } from './plazos';
 import { ToleranciaService } from './tolerancia.service';
 
 export const RELACIONES_PAPELETA = {
   usuario: true,
   docente: true,
+  entrego: true,
   practica: { materia: true },
   detalles_papeleta: {
     reactivo: true,
     material: true,
     asignaciones: { lote: true },
 
-    devoluciones: true,
+    devoluciones: { recibio: true },
   },
 } as const;
+
+/** Estado de cada pieza retornable, a partir de la entrega. */
+function seguimiento(s: SolicitudPrestamo, d: DetallePapeleta) {
+  const pendiente =
+    s.fecha_entrega_real && !d.consumible ? piezasPendientes(d) : 0;
+  return {
+    pendiente,
+    estados: [
+      ...d.devoluciones.map((v) => ({
+        estado: v.condicion,
+        cantidad: v.cantidad,
+        observaciones: v.observaciones,
+        fecha: v.fecha,
+        recibio: v.recibio ? `${v.recibio.nombre} ${v.recibio.apellido}` : null,
+      })),
+      ...(pendiente > 0
+        ? [
+            {
+              estado: 'PENDIENTE',
+              cantidad: pendiente,
+              observaciones: null,
+              fecha: null,
+              recibio: null,
+            },
+          ]
+        : []),
+    ],
+  };
+}
 
 /** Envío y consulta de papeletas propias, de alumno o de docente. */
 @Injectable()
@@ -237,10 +267,7 @@ export class PapeletasService {
     return { success: true, papeleta };
   }
 
-  /**
-   * Datos del comprobante imprimible. El JWT solo se incluye mientras el `jti`
-   * siga vigente; después el comprobante queda como constancia.
-   */
+  /** Datos del comprobante imprimible. Es una constancia: no autoriza por sí solo. */
   async comprobante(id: string, idUsuario: string) {
     await this.tolerancia.cancelarVencidas();
 
@@ -261,14 +288,7 @@ export class PapeletasService {
         numeroRegistro: solicitud.usuario.matricula,
         carrera: solicitud.usuario.carrera,
       },
-      jwt:
-        papeleta.token.estado === 'ISSUED'
-          ? await this.tokens.firmar(
-              solicitud,
-              papeleta.token.jti,
-              solicitud.fecha_limite_tolerancia!,
-            )
-          : null,
+
       fechaEmision: new Date(),
     };
   }
@@ -549,6 +569,7 @@ export class PapeletasService {
         fechaEntrega: s.fecha_entrega_programada!,
         fechaLimiteTolerancia: s.fecha_limite_tolerancia!,
         fechaEntregaReal: s.fecha_entrega_real,
+        entrego: s.entrego ? `${s.entrego.nombre} ${s.entrego.apellido}` : null,
         fechaCancelacion: s.fecha_cancelacion,
         motivoCancelacion: s.motivo_cancelacion,
         fechaRevision: s.fecha_revision,
@@ -588,21 +609,13 @@ export class PapeletasService {
           unidad: d.unidad,
           consumible: d.consumible,
           // Cada material tiene su plazo; el préstamo guarda el más corto.
-          fechaLimite: fechaLimite(s, d),
+          fechaLimiteDevolucion: d.fecha_limite_devolucion,
           lotes: d.asignaciones.map((a) => ({
             codigo: a.lote.codigo,
             fechaCaducidad: a.lote.fechaCaducidad,
             cantidad: Number(a.cantidad),
           })),
-          // Solo tiene sentido una vez entregado lo que no se consume.
-          pendiente:
-            s.fecha_entrega_real && !d.consumible ? piezasPendientes(d) : 0,
-          devoluciones: d.devoluciones.map((v) => ({
-            condicion: v.condicion,
-            cantidad: v.cantidad,
-            observaciones: v.observaciones,
-            fecha: v.fecha,
-          })),
+          ...seguimiento(s, d),
         })),
       };
     });
