@@ -18,7 +18,7 @@ Para cambiarla, copia `.env.template` a `.env`.
 
 ## Organización
 
-`App.tsx` maneja la sesión y muestra el portal de cada rol: `ALUMNO` (o `ESTUDIANTE`, su nombre anterior) y `DOCENTE`. El encargado y el administrador conservan el panel previo y abren desde su menú "Entrega y devolución" (`almacen/PortalAlmacen.tsx`).
+`App.tsx` maneja la sesión y muestra el portal de cada rol: `ALUMNO` (o `ESTUDIANTE`, su nombre anterior) y `DOCENTE`. El encargado y el administrador conservan el panel previo y abren "Entrega y devolución" desde un grupo desplegable de su menú (`almacen/MenuEntregas.tsx`).
 
 ### Vistas
 
@@ -37,8 +37,8 @@ Encargado y administrador, en `almacen/vistas`:
 
 | Ruta | Función |
 |---|---|
-| `#entregas` | Cola de papeletas, preparación y entrega con el QR del comprobante |
-| `#devoluciones` | Préstamos vigentes y revisión del material |
+| `#entregas` | Cola de papeletas, preparación y entrega |
+| `#devoluciones` | Préstamos vigentes e inspección del material |
 | `#historial` | Últimas 100 devoluciones |
 | `#adeudos` | Consulta y liquidación |
 
@@ -51,7 +51,7 @@ Encargado y administrador, en `almacen/vistas`:
 | `formato.ts` | Fechas en hora de Ciudad de México, unidades y textos de estado |
 | `componentes/Marco.tsx` | Menú y encabezado de los portales |
 | `componentes/FichaArticulo.tsx`, `PictogramaGhs.tsx` | Seguridad química |
-| `componentes/Comprobante.tsx` | Ticket de 80 mm con QR |
+| `componentes/Comprobante.tsx` | Ticket de 80 mm |
 
 Para un rol nuevo: crea su portal con `Marco`, su cliente en `api.ts` y agrégalo en `App.tsx`.
 
@@ -59,7 +59,7 @@ Para un rol nuevo: crea su portal con `Marco`, su cliente en `api.ts` y agrégal
 
 - Las reglas **no se repiten** en el frontend: el formulario consulta al motor 500 ms después de cada cambio y solo permite enviar lo que resultó permitido.
 - Existencias, solicitudes y adeudos se actualizan cada 30 s.
-- El campo de QR funciona con lectores USB, que escriben como un teclado.
+- El campo de QR del catálogo funciona con lectores USB, que escriben como un teclado.
 - El ticket usa el diálogo de impresión del navegador; elige ahí la impresora térmica.
 - La sesión vive en memoria: recargar la página pide iniciar sesión de nuevo.
 

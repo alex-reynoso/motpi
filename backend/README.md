@@ -54,7 +54,7 @@ Prefijo `/api/v1/alumno`. Requieren rol `ALUMNO` y solo dan acceso a datos propi
 | `POST /papeletas` | Evalúa y registra; responde 201 aunque se deniegue |
 | `GET /papeletas`, `GET /papeletas/:id` | Seguimiento |
 | `PATCH /papeletas/:id` | Siempre 422: la papeleta es inmutable |
-| `GET /papeletas/:id/comprobante` | Datos del ticket y JWT de entrega |
+| `GET /papeletas/:id/comprobante` | Datos del ticket |
 | `GET /adeudos` | Adeudos propios |
 
 Cuerpo de `validar` y de `POST /papeletas`:
@@ -91,9 +91,8 @@ Prefijo `/api/v1/almacen`. Requieren `ENCARGADO_LABORATORIO` o `ADMINISTRADOR_SI
 |---|---|
 | `GET /papeletas` | Papeletas por entregar |
 | `POST /papeletas/:id/preparar` | Pasa a charola de preparación |
-| `POST /papeletas/verificar` | `{ token }`: identifica el comprobante sin gastarlo |
 | `POST /usuarios/:id/huella` | Registra la huella de quien no la tiene; no la reemplaza |
-| `POST /papeletas/entregar` | `{ token }`: verifica huella, consume el `jti` y descuenta existencias |
+| `POST /papeletas/:id/entregar` | Verifica huella, consume el `jti`, descuenta existencias y fija los plazos |
 | `GET /prestamos?estado=ACTIVO\|DEVUELTO` | Préstamos vigentes, o los últimos 100 devueltos |
 | `POST /papeletas/:id/devolver` | Recibe todo o una parte; genera adeudos |
 | `GET /adeudos` | Adeudos de todas las personas |
@@ -113,12 +112,23 @@ Cuerpo de `devolver`; lo que no se declare queda pendiente:
 }
 ```
 
+### Estados de cada pieza
+
+| Captura | Estado | Adeudo |
+|---|---|---|
+| (sin declarar) | `PENDIENTE` | `NO_DEVUELTO`, al vencer su plazo |
+| `buenas` | `DEVUELTO_OK` | |
+| `sucias` | `SIN_LIMPIAR` | `LIMPIEZA` |
+| `danadas` | `CON_DAÑO` | `DANO` |
+| `perdidas` | `PERDIDO` | `PERDIDA` |
+
 ### Plazos y adeudos
 
-- Cada material tiene su plazo, de hasta 72 h. El préstamo muestra el más próximo de lo que falta.
+- Cada material guarda su plazo al entregarse (`fecha_limite_devolucion`), de hasta 72 h. El préstamo muestra el más próximo de lo que falta.
 - Al vencer se crea un adeudo `NO_DEVUELTO` por material. Se ajusta con cada devolución parcial y se cierra al entregar todo.
 - `LIMPIEZA`, `DANO` y `PERDIDA` nacen en la revisión y los liquida el encargado.
 - Los consumibles no se devuelven ni generan adeudo.
+- Cada adeudo generado queda en la bitácora con su justificación.
 
 ## Reglas del motor
 
@@ -141,6 +151,7 @@ Están en `src/motpi-engine/politicas`. Se evalúan todas las que aplican al rol
 | `PERSONAL_ALMACEN` | Solo el almacén prepara, recibe y liquida |
 | `PAPELETA_AUTORIZADA` | Al preparar |
 | `PRESTAMO_ACTIVO`, `CONSUMIBLES_EXCLUIDOS`, `CANTIDAD_PENDIENTE` | Al devolver |
+| `CONSUMO_AUTORIZADO`, `CAUSA_DE_ADEUDO` | Al generar un adeudo |
 | `ADEUDO_LIQUIDABLE` | Al liquidar |
 
 **Interpretaciones por confirmar con la institución**
@@ -170,7 +181,7 @@ Una papeleta con solo consumibles termina en `ENTREGADA`.
 
 ## Garantías de consistencia
 
-- **Consumo único:** `UPDATE ... WHERE jti = … AND estado = 'ISSUED'` dentro de la transacción de entrega. El JWT vence con la tolerancia. El endpoint público `motpi/consume-token` no acepta papeletas.
+- **Consumo único:** `UPDATE ... WHERE jti = … AND estado = 'ISSUED'` dentro de la transacción de entrega. El JWT de una papeleta nunca sale del servidor. El endpoint público `motpi/consume-token` no acepta papeletas.
 - **Existencias:** al autorizar se aparta; el lote físico se descuenta al entregar, para no contradecir a la báscula.
 - **Duplicidad:** se bloquea la fila del alumno al evaluar, con un índice único como respaldo.
 - **Inmutabilidad:** un trigger rechaza cambios en `detalle_papeleta`.

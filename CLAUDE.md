@@ -64,18 +64,21 @@ MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recu
 - [x] Cancelar entregas después de 15 minutos de tolerancia. (`ToleranciaService`)
 
 ### 5. Entrega y devolución
-- [x] Registrar entregas y devoluciones. (`OperacionPapeletasService`, `DevolucionesService`)
-- [x] Verificar limpieza y buen estado del material. (Pieza por pieza)
-- [x] Controlar préstamos de hasta 72 horas, según el material. (`plazos.ts`; `VencimientosService`)
-- [x] Registrar devoluciones pendientes, daños y pérdidas. (Admite devoluciones parciales)
-- [x] Generar adeudos por material no devuelto. (`NO_DEVUELTO`)
-- [x] Excluir consumibles de los adeudos por consumo autorizado. (`CONSUMIBLES_EXCLUIDOS`)
+- [x] Registrar entregas y devoluciones. (Fecha, responsable y `jti` consumido)
+- [x] Verificar limpieza y buen estado del material. (Lista de inspección por material)
+- [x] Controlar préstamos de hasta 72 horas, según el material. (`detalle_papeleta.fecha_limite_devolucion`; `VencimientosService`)
+- [x] Registrar devoluciones pendientes, daños y pérdidas. (`PENDIENTE`, `DEVUELTO_OK`, `SIN_LIMPIAR`, `CON_DAÑO`, `PERDIDO`)
+- [x] Generar adeudos por material no devuelto. (`GeneracionAdeudosService`)
+- [x] Excluir consumibles de los adeudos por consumo autorizado. (`CONSUMO_AUTORIZADO`)
 
-### 6. Organización del almacén
+### 6. Organización del almacén (SIGUIENTE PASO)
+
+Regla confirmada: **el encargado asigna el color de charola a un docente, por materia**. Un docente puede tener un color distinto en cada materia que imparte.
+
 - [ ] Organizar solicitudes mediante charolas de colores.
 - [ ] Relacionar charolas con docentes.
 - [ ] Organizar la preparación de materiales entre turnos.
-- [~] Registrar responsables de preparación y entrega. Constan en la auditoría (`id_usuario`); falta guardarlos en la papeleta y mostrarlos.
+- [~] Registrar responsables de preparación y entrega. La entrega ya guarda `id_entrego`; la preparación solo consta en la auditoría.
 
 ### 7. Reportes y trazabilidad
 - [ ] Generar reportes de existencias, entradas y salidas.
@@ -123,7 +126,10 @@ MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recu
 - **BD:** migración `1798070000000-AgregarEntregaDevolucion`. Un renglón admite varias devoluciones (`cantidad`, `id_recibio`) y los adeudos guardan nota y responsable.
 - **Motor:** `politicas/reglas-almacen.ts` con las acciones `PREPARAR_PAPELETA`, `DEVOLVER_MATERIAL` y `LIQUIDAR_ADEUDO`.
 - **Backend:** `DevolucionesService`, `VencimientosService` y las consultas de `/almacen`.
-- **Frontend:** `src/almacen`. Se abre desde "Entrega y devolución" en el panel heredado, al que solo se le agregó ese enlace.
+- **BD:** `1798075000000-CompletarEntregaDevolucion` guarda el plazo por material, quién entregó y el `jti` de cada devolución.
+- **Adeudos:** solo los crea `GeneracionAdeudosService`, que los evalúa con `GENERAR_ADEUDO` y los audita.
+- **Sin QR en la entrega:** el encargado elige la papeleta de la cola y verifica la huella. El `jti` se consume en el servidor y el comprobante es solo una constancia. El QR del catálogo identifica reactivos (apartado 2) y se conserva.
+- **Frontend:** `src/almacen`. El menú del panel heredado tiene un grupo desplegable (`MenuEntregas`) y su contenido se oculta mientras se usa esta sección.
 - **Pruebas:** `reglas-almacen.spec.ts` y `devoluciones.e2e-spec.ts`.
 
 ### Tablas de PostgreSQL
@@ -143,7 +149,7 @@ Revisadas las 24: todas tienen uso y ninguna se eliminó. `recursos`, `laborator
 
 ## Qué sigue
 
-1. **Apartado 6:** charolas de colores por docente, preparación entre turnos y responsables. Después, el 7.
+1. **Apartado 6, siguiente paso:** charola por docente y materia, preparación entre turnos y responsable de la preparación. Después, el 7.
 2. **Integración física:** lector de huella, báscula (con el compañero) e impresora de tickets.
 3. **Antes de producción:** `DB_SYNCHRONIZE=false` y secretos JWT reales.
 
@@ -174,9 +180,10 @@ npm run build
 - Comenta el **porqué** de una regla, no lo que ya dice el código.
 - Las reglas del motor son funciones puras; los datos los reúne el servicio.
 - `ROL_SOLICITANTE` aplica a todos los roles a propósito: sin ella, un rol sin reglas propias quedaría autorizado.
-- El `jti` es la credencial de entrega: no lo expongas a nadie que no sea su dueño.
+- El `jti` de una papeleta solo se consume al registrar la entrega. Muéstralo únicamente a su dueño.
 - Toda evaluación se registra con `AuditoriaService`.
 - `synchronize` está **activo** (`DB_SYNCHRONIZE`) y debe apagarse antes de producción. Borra todo lo que no esté en las entidades: declara ahí cada índice, `CHECK`, `UNIQUE` y llave foránea, con el mismo nombre que en la migración.
+- El trigger de `detalle_papeleta` solo admite fijar una vez `fecha_limite_devolucion`.
 - El trigger de inmutabilidad y la secuencia de folios solo pueden crearse por migración. No edites una ya publicada.
 - PostgreSQL devuelve `numeric` como texto: usa `Number()` y `redondear()`.
 - `NO_DEVUELTO` se cierra solo al registrar la devolución; nunca se liquida a mano.

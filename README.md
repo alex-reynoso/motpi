@@ -53,9 +53,9 @@ Cuentas del seed: `tecnologo@motpi.test`, `ingeniero@motpi.test`, `docente1@motp
 - **Papeleta digital:** evaluación mientras se captura, con el resultado de cada regla.
 - **Políticas:** horario por carrera, 24 h de anticipación, no duplicidad, exclusivos de docente, disponibilidad, inmutabilidad y tolerancia de 15 min.
 - **Trazabilidad:** auditoría de cada evaluación y token de un solo uso.
-- **Seguimiento:** estados, comprobante de 80 mm con QR, préstamos, devoluciones y adeudos.
+- **Seguimiento:** estados, comprobante de 80 mm, préstamos, devoluciones y adeudos.
 - **Docente:** prácticas de sus materias, visto bueno opcional por práctica, grupos con préstamos y adeudos, y papeletas propias con material exclusivo.
-- **Entrega y devolución:** identificación por QR, revisión pieza por pieza, devoluciones parciales, plazo por material, adeudos automáticos al vencer y su liquidación.
+- **Entrega y devolución:** entrega con verificación de huella, inspección de limpieza e integridad, devoluciones parciales, plazo por material, adeudos automáticos al vencer y su liquidación.
 - **Almacén químico:** reactivos, lotes, pesajes y movimientos (fase anterior).
 
 ## Qué falta
