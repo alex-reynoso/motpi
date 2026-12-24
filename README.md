@@ -2,7 +2,7 @@
 
 Autoriza el uso de recursos según quién los pide, qué pide, para qué y en qué circunstancias. Esta versión se aplica al almacén de química y laboratorio.
 
-La rama `dev/alumnos` cubre los roles **Alumno** y **Docente** de extremo a extremo.
+La rama `dev/alumnos` cubre los roles **Alumno** y **Docente**, y la **entrega y devolución** a cargo del encargado.
 
 ## Arquitectura en 5 capas
 
@@ -55,15 +55,16 @@ Cuentas del seed: `tecnologo@motpi.test`, `ingeniero@motpi.test`, `docente1@motp
 - **Trazabilidad:** auditoría de cada evaluación y token de un solo uso.
 - **Seguimiento:** estados, comprobante de 80 mm con QR, préstamos, devoluciones y adeudos.
 - **Docente:** prácticas de sus materias, visto bueno opcional por práctica, grupos con préstamos y adeudos, y papeletas propias con material exclusivo.
-- **Almacén:** reactivos, lotes, pesajes y movimientos (fase anterior). Preparar, entregar, devolver y liquidar papeletas funciona por API, aún sin pantalla.
+- **Entrega y devolución:** identificación por QR, revisión pieza por pieza, devoluciones parciales, plazo por material, adeudos automáticos al vencer y su liquidación.
+- **Almacén químico:** reactivos, lotes, pesajes y movimientos (fase anterior).
 
 ## Qué falta
 
-> Los **47 requerimientos globales** no están en el repositorio, así que esta lista parte del alcance de la fase y no de su numeración. Al agregar ese documento, conviene sustituirla por una matriz requerimiento → estado.
+El avance de los 47 requerimientos está en el [checklist de CLAUDE.md](CLAUDE.md#checklist-de-requerimientos-funcionales-47-total). En resumen:
 
 | Área | Pendiente |
 |---|---|
-| Encargado | Pantallas para charola, entrega, devolución y adeudos |
+| Encargado | Charolas de colores, preparación entre turnos y responsables |
 | Director / Administrador | Reportes, usuarios, asignación de docentes a grupos, políticas editables, consulta de auditoría |
 | Hardware | Báscula, lector de huella (hoy simulado) e impresora de tickets directa |
 | Alumno y Docente | Cancelar una papeleta, lectura de QR con cámara, notificaciones |

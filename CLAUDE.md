@@ -7,7 +7,7 @@ Léelo antes de modificar código y actualízalo al terminar cada etapa.
 MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recurso + Acción + Contexto`. Se aplica al almacén de química.
 
 - **Rama activa:** `dev/alumnos`, creada desde `feature/almacen-quimica`.
-- **Fase actual:** apartado 5, Entrega y devolución. Después: 6, 7 y lo pendiente del 8.
+- **Fase actual:** apartados 4 y 5 terminados, salvo el lector físico de huella. Sigue el 6.
 - **Capas (no te saltes ninguna):** Vite + React → controladores NestJS → servicios → motor de políticas MOTPI → PostgreSQL en Docker.
 
 ## Reparto del equipo
@@ -15,7 +15,7 @@ MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recu
 | Quién | Apartados | Código |
 |---|---|---|
 | Compañero | 1 Usuarios, 2 Inventario, 3 Seguridad química | `usuarios`, `academico`, `reactivos`, `lotes`, `pesajes`, `movimientos`, `inventario`, `components/almacen` |
-| Nosotros | 4 a 8 | `papeletas`, `motpi-engine`, `src/alumno`, `src/docente`, `src/compartido` |
+| Nosotros | 4 a 8 | `papeletas`, `motpi-engine`, `src/alumno`, `src/docente`, `src/almacen`, `src/compartido` |
 
 **No modifiques ni sobrescribas la lógica del compañero sin necesidad.** Consume sus entidades y respeta sus contratos. Si necesitas un campo nuevo en una entidad suya, agrégalo por migración, con valor por defecto, y anótalo aquí. Ya agregamos:
 
@@ -64,18 +64,18 @@ MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recu
 - [x] Cancelar entregas después de 15 minutos de tolerancia. (`ToleranciaService`)
 
 ### 5. Entrega y devolución
-- [~] Registrar entregas y devoluciones. Existe la API; falta la pantalla y la devolución por partes.
-- [~] Verificar limpieza y buen estado del material. Falta distinguir piezas de un mismo renglón.
-- [~] Controlar préstamos de hasta 72 horas, según el material. Falta controlar el plazo de cada material.
-- [~] Registrar devoluciones pendientes, daños y pérdidas.
-- [ ] Generar adeudos por material no devuelto. Hoy solo se calcula al consultar.
-- [x] Excluir consumibles de los adeudos por consumo autorizado.
+- [x] Registrar entregas y devoluciones. (`OperacionPapeletasService`, `DevolucionesService`)
+- [x] Verificar limpieza y buen estado del material. (Pieza por pieza)
+- [x] Controlar préstamos de hasta 72 horas, según el material. (`plazos.ts`; `VencimientosService`)
+- [x] Registrar devoluciones pendientes, daños y pérdidas. (Admite devoluciones parciales)
+- [x] Generar adeudos por material no devuelto. (`NO_DEVUELTO`)
+- [x] Excluir consumibles de los adeudos por consumo autorizado. (`CONSUMIBLES_EXCLUIDOS`)
 
 ### 6. Organización del almacén
 - [ ] Organizar solicitudes mediante charolas de colores.
 - [ ] Relacionar charolas con docentes.
 - [ ] Organizar la preparación de materiales entre turnos.
-- [ ] Registrar responsables de preparación y entrega.
+- [~] Registrar responsables de preparación y entrega. Constan en la auditoría (`id_usuario`); falta guardarlos en la papeleta y mostrarlos.
 
 ### 7. Reportes y trazabilidad
 - [ ] Generar reportes de existencias, entradas y salidas.
@@ -89,7 +89,7 @@ MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recu
 - [x] Evaluar solicitudes según sujeto, recurso, acción y contexto.
 - [x] Aplicar automáticamente las reglas institucionales.
 - [x] Autorizar o rechazar operaciones justificando las decisiones.
-- [~] Registrar auditorías de las operaciones. Faltan preparación, devolución y liquidación.
+- [x] Registrar auditorías de las operaciones.
 - [x] Controlar el consumo único de tokens mediante JTI y estados en base de datos.
 
 ## Qué se hizo
@@ -118,6 +118,14 @@ MOTPI (Motor de Políticas Institucionales) autoriza recursos con `Sujeto + Recu
 - **Frontend:** portal en `src/docente`; lo común con el alumno pasó a `src/compartido`.
 - **Pruebas:** `reglas-docente.spec.ts` y `docentes.e2e-spec.ts`.
 
+### Desarrollado para Entrega y devolución
+
+- **BD:** migración `1798070000000-AgregarEntregaDevolucion`. Un renglón admite varias devoluciones (`cantidad`, `id_recibio`) y los adeudos guardan nota y responsable.
+- **Motor:** `politicas/reglas-almacen.ts` con las acciones `PREPARAR_PAPELETA`, `DEVOLVER_MATERIAL` y `LIQUIDAR_ADEUDO`.
+- **Backend:** `DevolucionesService`, `VencimientosService` y las consultas de `/almacen`.
+- **Frontend:** `src/almacen`. Se abre desde "Entrega y devolución" en el panel heredado, al que solo se le agregó ese enlace.
+- **Pruebas:** `reglas-almacen.spec.ts` y `devoluciones.e2e-spec.ts`.
+
 ### Tablas de PostgreSQL
 
 Revisadas las 24: todas tienen uso y ninguna se eliminó. `recursos`, `laboratorios` y `detalle_solicitud` pertenecen al préstamo de equipo heredado; están vacías y su pantalla está oculta, pero su API y el panel del administrador las consultan. Eliminarlas implica retirar también ese módulo.
@@ -135,7 +143,7 @@ Revisadas las 24: todas tienen uso y ninguna se eliminó. `recursos`, `laborator
 
 ## Qué sigue
 
-1. Terminar el apartado 5 y luego 6, 7 y 8, según el checklist.
+1. **Apartado 6:** charolas de colores por docente, preparación entre turnos y responsables. Después, el 7.
 2. **Integración física:** lector de huella, báscula (con el compañero) e impresora de tickets.
 3. **Antes de producción:** `DB_SYNCHRONIZE=false` y secretos JWT reales.
 
@@ -171,8 +179,9 @@ npm run build
 - `synchronize` está **activo** (`DB_SYNCHRONIZE`) y debe apagarse antes de producción. Borra todo lo que no esté en las entidades: declara ahí cada índice, `CHECK`, `UNIQUE` y llave foránea, con el mismo nombre que en la migración.
 - El trigger de inmutabilidad y la secuencia de folios solo pueden crearse por migración. No edites una ya publicada.
 - PostgreSQL devuelve `numeric` como texto: usa `Number()` y `redondear()`.
+- `NO_DEVUELTO` se cierra solo al registrar la devolución; nunca se liquida a mano.
 - Compara horas y fechas con `common/fechas.ts`, nunca con la hora del servidor.
-- Bloquea filas siempre en el orden solicitud o alumno → materiales → lotes, por id, para evitar interbloqueos.
+- Bloquea filas siempre en el orden solicitud, préstamo o alumno → materiales → lotes, por id, para evitar interbloqueos.
 
 ## Trampas conocidas
 
@@ -181,5 +190,7 @@ npm run build
 - Los archivos anteriores a esta fase conservan errores de lint en ambos proyectos.
 - Cambiar `POSTGRES_PASSWORD` no cambia la contraseña de un volumen existente.
 - Un docente "imparte" una materia si alguna inscripción activa lo tiene en `id_docente`. Sin eso no ve prácticas ni grupos.
+- Las funciones que usan varios servicios de `papeletas` van en archivos sin dependencias (`plazos.ts`): un import circular deja a Nest sin poder inyectarlos.
+- Para leer el hash usa `useHash` o `useRuta`. Un listener propio puede perder el evento si se registra durante el redibujado.
 - Las suites e2e comparten base: `maxWorkers` debe quedarse en 1.
 - Revertir la migración borra papeletas, adeudos y auditoría.

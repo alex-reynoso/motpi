@@ -11,7 +11,7 @@ API en NestJS 11 y TypeORM sobre PostgreSQL. Para levantarla, consulta el [READM
 | `npm run migration:run` / `:show` / `:revert` | Migraciones |
 | `npm run seed` | Datos de demostración; se puede repetir |
 | `npm test` | Pruebas unitarias, sin base de datos |
-| `npm run test:e2e` | Pruebas de alumno y docente con PostgreSQL real |
+| `npm run test:e2e` | Pruebas de alumno, docente y almacén con PostgreSQL real |
 
 `test:e2e` **recrea** la base `DB_DATABASE_TEST` (por defecto `motpi_test`) y la elimina al terminar. Rechaza nombres que no terminen en `_test`.
 
@@ -55,7 +55,7 @@ Prefijo `/api/v1/alumno`. Requieren rol `ALUMNO` y solo dan acceso a datos propi
 | `GET /papeletas`, `GET /papeletas/:id` | Seguimiento |
 | `PATCH /papeletas/:id` | Siempre 422: la papeleta es inmutable |
 | `GET /papeletas/:id/comprobante` | Datos del ticket y JWT de entrega |
-| `GET /adeudos` | Adeudos y retrasos |
+| `GET /adeudos` | Adeudos propios |
 
 Cuerpo de `validar` y de `POST /papeletas`:
 
@@ -85,14 +85,40 @@ En sus papeletas no se envía `idDocente`: el responsable es él mismo.
 
 ## Endpoints del almacén
 
-Prefijo `/api/v1/almacen`. Requieren `ENCARGADO_LABORATORIO` o `ADMINISTRADOR_SISTEMA`. Son el contrato para la interfaz del encargado.
+Prefijo `/api/v1/almacen`. Requieren `ENCARGADO_LABORATORIO` o `ADMINISTRADOR_SISTEMA`. Ninguna respuesta incluye el `jti` de una papeleta sin entregar.
 
 | Método y ruta | Función |
 |---|---|
+| `GET /papeletas` | Papeletas por entregar |
 | `POST /papeletas/:id/preparar` | Pasa a charola de preparación |
+| `POST /papeletas/verificar` | `{ token }`: identifica el comprobante sin gastarlo |
+| `POST /usuarios/:id/huella` | Registra la huella de quien no la tiene; no la reemplaza |
 | `POST /papeletas/entregar` | `{ token }`: verifica huella, consume el `jti` y descuenta existencias |
-| `POST /papeletas/:id/devolver` | Condición de cada material; genera adeudos |
-| `POST /adeudos/:id/liquidar` | Cierra el adeudo y regresa el material a disponible |
+| `GET /prestamos?estado=ACTIVO\|DEVUELTO` | Préstamos vigentes, o los últimos 100 devueltos |
+| `POST /papeletas/:id/devolver` | Recibe todo o una parte; genera adeudos |
+| `GET /adeudos` | Adeudos de todas las personas |
+| `POST /adeudos/:id/liquidar` | `{ nota }`: cierra el adeudo y regresa el material a disponible |
+
+Cuerpo de `devolver`; lo que no se declare queda pendiente:
+
+```json
+{
+  "articulos": [
+    {
+      "idDetalle": "uuid",
+      "buenas": 1, "sucias": 0, "danadas": 1, "perdidas": 0,
+      "observaciones": "Obligatorias si hay daños o pérdidas"
+    }
+  ]
+}
+```
+
+### Plazos y adeudos
+
+- Cada material tiene su plazo, de hasta 72 h. El préstamo muestra el más próximo de lo que falta.
+- Al vencer se crea un adeudo `NO_DEVUELTO` por material. Se ajusta con cada devolución parcial y se cierra al entregar todo.
+- `LIMPIEZA`, `DANO` y `PERDIDA` nacen en la revisión y los liquida el encargado.
+- Los consumibles no se devuelven ni generan adeudo.
 
 ## Reglas del motor
 
@@ -112,6 +138,10 @@ Están en `src/motpi-engine/politicas`. Se evalúan todas las que aplican al rol
 | `PAPELETA_INMUTABLE` | Sin cambios después del envío |
 | `DOCENTE_RESPONSABLE`, `PENDIENTE_DE_REVISION` | Al dar el visto bueno |
 | `ESTADO_ENTREGABLE`, `TOLERANCIA_15_MIN`, `IDENTIDAD_VERIFICADA` | Al entregar |
+| `PERSONAL_ALMACEN` | Solo el almacén prepara, recibe y liquida |
+| `PAPELETA_AUTORIZADA` | Al preparar |
+| `PRESTAMO_ACTIVO`, `CONSUMIBLES_EXCLUIDOS`, `CANTIDAD_PENDIENTE` | Al devolver |
+| `ADEUDO_LIQUIDABLE` | Al liquidar |
 
 **Interpretaciones por confirmar con la institución**
 
@@ -122,7 +152,7 @@ Están en `src/motpi-engine/politicas`. Se evalúan todas las que aplican al rol
 - El docente no tiene horario por carrera, pero **sí** cumple las 24 h de anticipación.
 - Las prácticas son comunes a todos los docentes de la materia.
 
-**Agregar una regla:** añade un objeto `ReglaPapeleta` a `REGLAS_ALUMNO` o `REGLAS_DOCENTE`, con su prueba. Usa `roles` si no aplica a todos. Debe ser una función pura.
+**Agregar una regla:** añade un objeto `ReglaPapeleta` a `REGLAS_ALUMNO`, `REGLAS_DOCENTE` o `REGLAS_ALMACEN`, con su prueba. Usa `roles` si no aplica a todos. Debe ser una función pura.
 
 ## Estados
 
@@ -145,6 +175,7 @@ Una papeleta con solo consumibles termina en `ENTREGADA`.
 - **Duplicidad:** se bloquea la fila del alumno al evaluar, con un índice único como respaldo.
 - **Inmutabilidad:** un trigger rechaza cambios en `detalle_papeleta`.
 - **Auditoría:** `auditoria_motpi` guarda entradas, reglas y decisión de cada evaluación, aunque no genere solicitud.
+- **Devoluciones:** se bloquea el préstamo, así dos registros simultáneos no reciben las mismas piezas. Un índice único evita duplicar `NO_DEVUELTO`.
 - **Huella:** se guarda el resultado, nunca la huella. `LectorHuellaSimulado` **no comprueba identidad**; sus registros llevan `simulada = true`.
 
 ## Pendiente
