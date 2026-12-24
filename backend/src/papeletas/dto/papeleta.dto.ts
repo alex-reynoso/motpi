@@ -80,7 +80,7 @@ export class EntregarPapeletaDto {
 }
 
 export class VerificarTokenDto {
-  @IsJWT()
+  @IsJWT({ message: 'El código escaneado no es un comprobante de MOTPI.' })
   token: string;
 }
 
