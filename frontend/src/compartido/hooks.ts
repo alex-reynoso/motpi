@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 export interface Consulta<T> {
   datos: T | null
@@ -47,22 +47,25 @@ export function useConsulta<T>(
   }
 }
 
-/** Ruta actual según el hash (#catalogo), con soporte de atrás/adelante. */
+/** Hash actual de la dirección, con soporte de atrás/adelante. */
+export function useHash(): string {
+  return useSyncExternalStore(suscribirHash, leerHash)
+}
+
+const leerHash = () => window.location.hash.slice(1)
+const suscribirHash = (alCambiar: () => void) => {
+  window.addEventListener('hashchange', alCambiar)
+  return () => window.removeEventListener('hashchange', alCambiar)
+}
+
+/** Vista que indica el hash (#catalogo); al cambiar, sube al inicio. */
 export function useRuta<R extends string>(rutas: readonly R[], inicial: R): R {
-  const leer = () => {
-    const hash = window.location.hash.slice(1) as R
-    return rutas.includes(hash) ? hash : inicial
-  }
-  const [ruta, setRuta] = useState(leer)
+  const hash = useHash() as R
+  const ruta = rutas.includes(hash) ? hash : inicial
 
   useEffect(() => {
-    const alCambiar = () => {
-      setRuta(leer())
-      window.scrollTo(0, 0)
-    }
-    window.addEventListener('hashchange', alCambiar)
-    return () => window.removeEventListener('hashchange', alCambiar)
-  })
+    window.scrollTo(0, 0)
+  }, [ruta])
 
   return ruta
 }

@@ -1,13 +1,16 @@
 import { API_BASE } from '../config'
 import type {
-  Adeudo,
+    Adeudo,
   Articulo,
+  ArticuloDevuelto,
   DatosComprobante,
   DatosPapeleta,
   DatosPractica,
   Grupo,
   Papeleta,
-  PapeletaDeAlumno,
+    PapeletaDeAlumno,
+  PapeletaDePersona,
+
   Perfil,
   PerfilDocente,
   Practica,
@@ -19,11 +22,12 @@ import type {
 export type ApiPortal = ReturnType<typeof crearApiPortal>
 export type ApiAlumno = ReturnType<typeof crearApiAlumno>
 export type ApiDocente = ReturnType<typeof crearApiDocente>
+export type ApiAlmacen = ReturnType<typeof crearApiAlmacen>
 
 type Pedir = <T>(ruta: string, cuerpo?: unknown, metodo?: string) => Promise<T>
 
 /**
- * @param base Segmento del rol en la API: `alumno` o `docente`.
+ * @param base Segmento del rol en la API: `alumno`, `docente` o `almacen`.
  * @param alExpirar Se ejecuta si el backend rechaza la sesión (401).
  */
 function crearCliente(
@@ -123,5 +127,40 @@ export function crearApiDocente(token: string, alExpirar: () => void) {
     aprobar: (id: string) => pedir(`revisiones/${id}/aprobar`, {}),
     rechazar: (id: string, motivo: string) =>
       pedir(`revisiones/${id}/rechazar`, { motivo }),
+  }
+}
+
+/** Entrega y devolución, para el encargado y el administrador. */
+export function crearApiAlmacen(token: string, alExpirar: () => void) {
+  const pedir = crearCliente('almacen', token, alExpirar)
+  const papeletas = (ruta: string) => () =>
+    pedir<{ papeletas: PapeletaDePersona[] }>(ruta).then((r) => r.papeletas)
+  return {
+    porEntregar: papeletas('papeletas'),
+    prestamos: papeletas('prestamos?estado=ACTIVO'),
+    devueltos: papeletas('prestamos?estado=DEVUELTO'),
+    adeudos: () =>
+      pedir<{ adeudos: Adeudo[] }>('adeudos').then((r) => r.adeudos),
+    preparar: (id: string) => pedir(`papeletas/${id}/preparar`, {}),
+    verificar: (jwt: string) =>
+      pedir<{ papeleta: PapeletaDePersona }>('papeletas/verificar', {
+        token: jwt,
+      }).then((r) => r.papeleta),
+    registrarHuella: (idUsuario: string) =>
+      pedir(`usuarios/${idUsuario}/huella`, {}),
+    entregar: (jwt: string) =>
+      pedir<{ folio: string; fechaLimiteDevolucion: string | null }>(
+        'papeletas/entregar',
+        { token: jwt },
+      ),
+    devolver: (id: string, articulos: ArticuloDevuelto[]) =>
+      pedir<{
+        folio: string
+        completa: boolean
+        piezasPendientes: number
+        adeudosGenerados: number
+      }>(`papeletas/${id}/devolver`, { articulos }),
+    liquidar: (id: string, nota: string) =>
+      pedir(`adeudos/${id}/liquidar`, { nota }),
   }
 }

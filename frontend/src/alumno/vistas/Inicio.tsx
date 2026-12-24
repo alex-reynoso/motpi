@@ -91,7 +91,7 @@ export default function Inicio({ perfil, papeletas, adeudos }: Props) {
                           <div>
                             <strong>
                               {p.articulos
-                                .filter((a) => !a.consumible)
+                                .filter((a) => a.pendiente > 0)
                                 .map((a) => a.nombre)
                                 .join(', ')}
                             </strong>

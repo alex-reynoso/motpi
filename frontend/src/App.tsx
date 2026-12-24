@@ -9,7 +9,10 @@ import {
 
 import './App.css'
 import Login, { type Usuario } from './auth/Login'
+import PortalAlmacen from './almacen/PortalAlmacen'
+import { esRutaAlmacen } from './almacen/rutas'
 import PortalAlumno from './alumno/PortalAlumno'
+import { useHash } from './compartido/hooks'
 import PortalDocente from './docente/PortalDocente'
 import { API_BASE } from './config'
 import AlmacenQuimico from './components/almacen/AlmacenQuimico'
@@ -321,6 +324,8 @@ function App() {
     useState<string | null>(null)
   const [mensajeDevolucion, setMensajeDevolucion] = useState('')
   const [errorDevolucion, setErrorDevolucion] = useState('')
+
+    const hash = useHash()
 
   // -------------------- PERMISOS DE INTERFAZ --------------------
 
@@ -770,7 +775,20 @@ function App() {
     )
   }
 
+    if ((esAdministrador || esEncargado) && esRutaAlmacen(hash)) {
+    return (
+      <PortalAlmacen
+        token={tokenSesion}
+        usuario={usuarioSesion}
+        rol={esAdministrador ? 'Administrador' : 'Encargado de almacén'}
+        estilos={estilosInstitucionales}
+        onSalir={cerrarSesion}
+      />
+    )
+  }
+
   // Nombre completo.
+
   const nombreCompleto =
     `${usuarioSesion.nombre} ${usuarioSesion.apellido}`.trim()
 
@@ -805,6 +823,13 @@ function App() {
             <a href="#almacen-quimico">
               <span className="nav-icon">⚗</span>
               <span>Almacén químico</span>
+            </a>
+          )}
+
+          {(esAdministrador || esEncargado) && (
+            <a href="#entregas">
+              <span className="nav-icon">⇄</span>
+              <span>Entrega y devolución</span>
             </a>
           )}
 

@@ -18,7 +18,7 @@ Para cambiarla, copia `.env.template` a `.env`.
 
 ## Organización
 
-`App.tsx` maneja la sesión y muestra el portal de cada rol: `ALUMNO` (o `ESTUDIANTE`, su nombre anterior) y `DOCENTE`. Los demás roles conservan el panel previo.
+`App.tsx` maneja la sesión y muestra el portal de cada rol: `ALUMNO` (o `ESTUDIANTE`, su nombre anterior) y `DOCENTE`. El encargado y el administrador conservan el panel previo y abren desde su menú "Entrega y devolución" (`almacen/PortalAlmacen.tsx`).
 
 ### Vistas
 
@@ -32,6 +32,15 @@ Para cambiarla, copia `.env.template` a `.env`.
 | `#nueva` | `compartido/vistas/NuevaPapeleta.tsx` | Sí | Sin elegir docente |
 | `#solicitudes` | `compartido/vistas/MisSolicitudes.tsx` | Sí | Sí |
 | `#prestamos` | `compartido/vistas/PrestamosAdeudos.tsx` | Sí | Sí |
+
+Encargado y administrador, en `almacen/vistas`:
+
+| Ruta | Función |
+|---|---|
+| `#entregas` | Cola de papeletas, preparación y entrega con el QR del comprobante |
+| `#devoluciones` | Préstamos vigentes y revisión del material |
+| `#historial` | Últimas 100 devoluciones |
+| `#adeudos` | Consulta y liquidación |
 
 ### Piezas compartidas (`src/compartido`)
 
@@ -56,7 +65,7 @@ Para un rol nuevo: crea su portal con `Marco`, su cliente en `api.ts` y agrégal
 
 ## Pendiente
 
-- Portales de Encargado y Director.
+- Charolas de colores y portal de Director.
 - Lectura de QR con cámara e impresión directa sin diálogo.
 - Pruebas automatizadas de interfaz.
 - Retirar de `App.tsx` los bloques antiguos deshabilitados con `false &&`, que causan los errores de lint restantes.

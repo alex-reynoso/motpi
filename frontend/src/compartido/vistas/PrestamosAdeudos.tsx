@@ -1,36 +1,7 @@
-import { Cargable } from '../componentes/Comunes'
-import { cantidad, fechaHora, tiempoRestante } from '../formato'
+import { Cargable, Condicion } from '../componentes/Comunes'
+import { TIPO_ADEUDO, cantidad, fechaHora, tiempoRestante } from '../formato'
 import type { Consulta } from '../hooks'
-import type { Adeudo, Papeleta, RenglonPapeleta } from '../tipos'
-
-const TIPO_ADEUDO: Record<Adeudo['tipo'], string> = {
-  RETRASO: 'Devolución vencida',
-  LIMPIEZA: 'Falta de limpieza',
-  DANO: 'Daño',
-  PERDIDA: 'Pérdida',
-}
-
-const CONDICION = {
-  BUENO: { texto: 'Limpio y completo', tono: 'ok' },
-  SUCIO: { texto: 'Sin limpiar', tono: 'alerta' },
-  DANADO: { texto: 'Dañado', tono: 'error' },
-  PERDIDO: { texto: 'Perdido', tono: 'error' },
-}
-
-function Condicion({ articulo: a }: { articulo: RenglonPapeleta }) {
-  if (!a.devolucion) return <>Sin revisar</>
-  const { condicion, cantidadAfectada, observaciones } = a.devolucion
-  const { texto, tono } = CONDICION[condicion]
-  return (
-    <>
-      <span className={`al-etiqueta ${tono}`}>
-        {texto}
-        {cantidadAfectada > 0 && ` (${cantidadAfectada} de ${a.cantidad})`}
-      </span>
-      {observaciones && <small> {observaciones}</small>}
-    </>
-  )
-}
+import type { Adeudo, Papeleta } from '../tipos'
 
 interface Props {
   papeletas: Consulta<Papeleta[]>
@@ -54,7 +25,7 @@ export default function PrestamosAdeudos({ papeletas, adeudos }: Props) {
                     <div>
                       <strong>
                         {TIPO_ADEUDO[a.tipo]}: {a.material}
-                        {a.cantidad !== null && ` (${a.cantidad})`}
+                        {` (${a.cantidad})`}
                       </strong>
                       <small>
                         {a.folio} · {a.descripcion}{' '}
@@ -98,12 +69,12 @@ export default function PrestamosAdeudos({ papeletas, adeudos }: Props) {
                       </thead>
                       <tbody>
                         {vigentes.flatMap((p) =>
-                          prestables(p).map((a) => {
+                          prestables(p).filter((a) => a.pendiente > 0).map((a) => {
                             const vencido = new Date(a.fechaLimite!) < new Date()
                             return (
                               <tr key={a.id}>
                                 <td><strong>{a.nombre}</strong></td>
-                                <td>{cantidad(a.cantidad, a.unidad)}</td>
+                                <td>{cantidad(a.pendiente, a.unidad)}</td>
                                 <td>{p.folio}</td>
                                 <td>{fechaHora(a.fechaLimite!)}</td>
                                 <td>

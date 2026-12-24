@@ -1,4 +1,4 @@
-import type { EstadoPapeleta } from './tipos'
+import type { Adeudo, EstadoPapeleta } from './tipos'
 
 const ZONA = 'America/Mexico_City'
 
@@ -56,7 +56,14 @@ export const tiempoRestante = (iso: string) => {
   return minutos < 0 ? `hace ${texto}` : `en ${texto}`
 }
 
-type Tono = 'info' | 'ok' | 'alerta' | 'error' | 'neutro'
+export const TIPO_ADEUDO: Record<Adeudo['tipo'], string> = {
+  NO_DEVUELTO: 'Material no devuelto',
+  LIMPIEZA: 'Falta de limpieza',
+  DANO: 'Daño',
+  PERDIDA: 'Pérdida',
+}
+
+type Tono =  'info' | 'ok' | 'alerta' | 'error' | 'neutro'
 
 export const ESTADOS: Record<EstadoPapeleta, { texto: string; tono: Tono }> = {
   PENDIENTE: { texto: 'Pendiente de visto bueno', tono: 'alerta' },

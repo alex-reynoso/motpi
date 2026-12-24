@@ -1,4 +1,4 @@
-// Contratos de /api/v1/alumno y /api/v1/docente. Las fechas llegan como texto ISO 8601.
+// Contratos de /api/v1/alumno, /docente y /almacen. Las fechas llegan como texto ISO 8601.
 
 export interface Perfil {
   id: string
@@ -98,11 +98,14 @@ export interface RenglonPapeleta {
   consumible: boolean
   fechaLimite: string | null
   lotes: { codigo: string; fechaCaducidad: string | null; cantidad: number }[]
-  devolucion: {
+    /** Piezas sin devolver; siempre cero en los consumibles. */
+  pendiente: number
+  devoluciones: {
     condicion: 'BUENO' | 'SUCIO' | 'DANADO' | 'PERDIDO'
-    cantidadAfectada: number
+    cantidad: number
     observaciones: string | null
-  } | null
+    fecha: string
+  }[]
 }
 
 export interface Papeleta {
@@ -148,14 +151,17 @@ export interface DatosComprobante {
 
 export interface Adeudo {
   id: string
-  tipo: 'RETRASO' | 'LIMPIEZA' | 'DANO' | 'PERDIDA'
+  tipo: 'NO_DEVUELTO' | 'LIMPIEZA' | 'DANO' | 'PERDIDA'
   folio: string
   material: string
-  cantidad: number | null
+    cantidad: number
+
   descripcion: string
   estado: 'PENDIENTE' | 'LIQUIDADO'
   fechaCreacion: string
-  fechaLiquidacion: string | null
+    fechaLiquidacion: string | null
+  notaLiquidacion: string | null
+  persona: { nombre: string; numeroRegistro: string | null }
 }
 
 // --- Docente ---
@@ -213,4 +219,31 @@ export type PapeletaDeAlumno = Omit<Papeleta, 'token'> & {
     numeroRegistro: string | null
     carrera: string | null
   }
+}
+
+// --- Almacén ---
+
+/** Papeleta con su solicitante; no incluye el token de entrega. */
+export type PapeletaDePersona = Omit<Papeleta, 'token'> & {
+  tokenEstado: 'ISSUED' | 'CONSUMED' | 'REVOKED' | null
+  persona: {
+    id: string
+    nombre: string
+    numeroRegistro: string | null
+    carrera: string | null
+    rol: string
+    biometriaRegistrada: boolean
+  }
+}
+
+export interface PiezasRevisadas {
+  buenas: number
+  sucias: number
+  danadas: number
+  perdidas: number
+}
+
+export type ArticuloDevuelto = PiezasRevisadas & {
+  idDetalle: string
+  observaciones?: string
 }
